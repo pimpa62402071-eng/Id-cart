@@ -192,6 +192,7 @@ details.dt[open]>summary{margin-bottom:8px}
   <div class="row" style="margin-top:8px"><label style="margin:0;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rThai" checked style="width:22px;min-height:22px;margin:0"> อ่านภาษาไทย (ชื่อและอำเภอ) แนะนำให้เปิดไว้</label></div>
   <div id="rProgWrap" style="display:none"><div class="prog"><i id="rProg"></i></div><div class="mute" id="rProgTxt"></div></div>
   <img id="rPrev" class="prev" alt="" style="display:none">
+  <div id="rAttach"></div>
  </div>
  <div class="card">
   <h3>ตรวจสอบ / แก้ไขข้อมูล (กรอกเองได้)</h3>
@@ -211,9 +212,10 @@ details.dt[open]>summary{margin-bottom:8px}
   <div class="row"><button class="pri big" id="fSave">บันทึกเข้าทีม</button><button id="fClear">ล้างฟอร์ม</button></div>
  </div>
  <div class="card">
-  <h3>นำเข้ารายชื่อจาก Excel / CSV</h3>
-  <p class="mute" style="margin-top:0">ใช้เมื่อมีรายชื่อล่วงหน้า แถวแรกเป็นหัวคอลัมน์: ทีม, รุ่น, คำนำหน้า, ชื่อ, นามสกุล, เลขบัตร, วันเกิด, อำเภอ, จังหวัด, เบอร์เสื้อ (ถ้าไม่มีคอลัมน์ "ทีม" จะใส่ในทีมที่เลือกด้านบน) วันเกิดใส่แบบ 02/03/2557 หรือ 2014-03-02 ได้ คนที่นำเข้ายังไม่มีรูปบัตร ระบบจะเก็บรูปให้เองตอนสแกนเช็คชื่อครั้งแรก</p>
-  <div class="row"><label class="cam" style="padding:10px 14px;font-size:15px;margin:0">เลือกไฟล์ Excel / CSV<input type="file" id="iFile" accept=".csv,.xlsx,.xls,text/csv"></label><button id="iTpl">ดาวน์โหลดไฟล์ตัวอย่าง</button></div>
+  <h3>นำเข้าทีมและผู้เข้าแข่งขันจาก Excel</h3>
+  <p class="mute" style="margin-top:0">1) ดาวน์โหลดแบบฟอร์ม 2) กรอกแผ่นงาน "ทีม" (ชื่อทีม รุ่น เกณฑ์อายุ) และ "ผู้เข้าแข่งขัน" (ทีม รุ่น ชื่อ เลขบัตร วันเกิด อำเภอ) 3) เลือกไฟล์เพื่อนำเข้า ระบบจะแสดงให้ตรวจก่อนบันทึก (รองรับ .xlsx และ .csv)</p>
+  <div class="row"><button id="iTpl">ดาวน์โหลดแบบฟอร์ม Excel</button><label class="cam" style="padding:10px 14px;font-size:15px;margin:0">เลือกไฟล์ที่กรอกแล้ว<input type="file" id="iFile" accept=".csv,.xlsx,.xls,text/csv"></label></div>
+  <p class="mute" style="margin-bottom:0">รูปบัตร: ไม่ต้องใส่ในไฟล์ หลังนำเข้าให้สแกนบัตรด้านบน ระบบจะถามว่าจะ "เก็บรูปบัตร" ให้คนที่มีชื่ออยู่แล้วไหม หรือเก็บให้เองตอนสแกนเช็คชื่อครั้งแรก</p>
   <div id="iOut"></div>
  </div>
  <div class="card">
@@ -588,6 +590,14 @@ function fillForm({p,photo}){
  F.forEach(i=>$(i).value='');
  $('fCid').value=fmtCid(p.cid);if(p.pre)$('fPre').value=p.pre;$('fFirst').value=p.first||'';$('fLast').value=p.last||'';$('fFirstEn').value=p.firstEn||'';$('fLastEn').value=p.lastEn||'';$('fDob').value=p.dob||'';$('fAmp').value=snapA(p.amphoe,team($('rTeam').value));$('fProv').value=snapP(p.province);
  curPhoto=photo||null;$('rPrev').src=photo||'';$('rPrev').style.display=photo?'':'none';
+ const ms=p.cid?S.players.filter(x=>x.cid===p.cid):[];$('rAttach').innerHTML='';
+ if(ms.length&&photo){const np=ms.filter(x=>!PH[x.id]);
+  $('rAttach').innerHTML=`<div class="msg ${np.length?'warn':'ok'}"><b>${esc(fullName(ms[0]))}</b> มีชื่ออยู่แล้วใน ${ms.map(x=>esc(tLabel(team(x.teamId)))).join(', ')}${np.length?' · ยังไม่มีรูปบัตร':' · มีรูปบัตรแล้ว'}
+   ${ms[0].dob&&p.dob&&ms[0].dob!==p.dob?`<br>⚠ วันเกิดบนบัตร (${thDate(p.dob)}) ไม่ตรงกับในไฟล์ (${thDate(ms[0].dob)})`:''}
+   <div class="row" style="margin-top:8px"><button class="pri" id="rAtt">${np.length?'เก็บรูปบัตรนี้':'เปลี่ยนเป็นรูปบัตรนี้'}</button></div></div>`;
+  $('rAtt').onclick=async()=>{for(const x of ms){await phPut(x.id,photo);for(const k of ['firstEn','lastEn','amphoe','province'])if(!x[k]&&p[k])x[k]=k==='amphoe'?normA(snapA(p[k],team(x.teamId))):k==='province'?snapP(p[k]):p[k]}save();
+   $('rAttach').innerHTML='';toast(`เก็บรูปบัตร ${fullName(ms[0])} แล้ว`);$('fClear').onclick();renderAll()};
+  if(np.length){toast('มีชื่ออยู่แล้ว กด "เก็บรูปบัตรนี้" ได้เลย');renderReg();checkForm();$('rAttach').scrollIntoView({behavior:'smooth',block:'center'});return}}
  const miss=[!p.cid&&'เลขบัตร',!p.dob&&'วันเกิด',!(p.first||p.firstEn)&&'ชื่อ',!p.amphoe&&distList(team($('rTeam').value)).length&&'อำเภอ'].filter(Boolean);
  toast(miss.length?'อ่านไม่ครบ: '+miss.join(', ')+' กรุณากรอกเพิ่ม':'อ่านบัตรสำเร็จ ตรวจข้อมูลแล้วกดบันทึก');
  renderReg();checkForm();$('fCid').scrollIntoView({behavior:'smooth',block:'center'});
@@ -607,7 +617,7 @@ function checkForm(){
  if(($('fDob').value||$('fAmp').value)&&t){const e=elig($('fDob').value,t,$('fAmp').value);out.push(`<div class="msg ${e.ok?'ok':'bad'}">${esc(e.txt)} · เกิด ${thDate($('fDob').value)}</div>`)}
  $('fCheck').innerHTML=out.join('');
 }
-$('fClear').onclick=()=>{if(S._hold){S.players.push(S._hold);delete S._hold;save();renderAll()}F.forEach(i=>$(i).value='');$('fPre').value='ด.ช.';$('rPrev').style.display='none';curPhoto=null;checkForm()};
+$('fClear').onclick=()=>{$('rAttach').innerHTML='';if(S._hold){S.players.push(S._hold);delete S._hold;save();renderAll()}F.forEach(i=>$(i).value='');$('fPre').value='ด.ช.';$('rPrev').style.display='none';curPhoto=null;checkForm()};
 $('fSave').onclick=async()=>{
  const t=team($('rTeam').value);if(!t)return toast('กรุณาเพิ่มทีมก่อน');
  const cid=$('fCid').value.replace(/\D/g,''),p={cid,pre:$('fPre').value,first:$('fFirst').value.trim(),last:$('fLast').value.trim(),firstEn:$('fFirstEn').value.trim(),lastEn:$('fLastEn').value.trim(),dob:$('fDob').value,amphoe:normA($('fAmp').value),province:$('fProv').value.trim().replace(/^(จ\s*\.|จังหวัด)\s*/,''),no:$('fNo').value.trim()};
@@ -906,7 +916,7 @@ function renderDash(){dayOpts('dDay');const d=$('dDay').value;let tot=0,came=0,b
   const li=(r,x)=>`<li>${esc(fullName(r.p))}${r.p.no?' #'+esc(r.p.no):''}${x?` <span class="mute">${esc(x)}</span>`:''}${others(r.p).length?` <span class="badge multi">+${others(r.p).length} รายการ</span>`:''}</li>`;
   return `<details class="dt"><summary><div class="row" style="justify-content:space-between"><b>${esc(tLabel(t))}</b><span class="badge ${c.length===ps.length&&ps.length?'b-ok':'b-warn'}">มา ${c.length}/${ps.length}</span></div>
    <div class="bar"><i style="width:${pc}%"></i></div>
-   <div class="row" style="gap:6px">${miss.length?`<span class="badge b-warn">ยังไม่มา ${miss.length}</span>`:''}${nb.length?`<span class="badge b-bad">ไม่ผ่านเกณฑ์ ${nb.length}${nbc.length?` (มาแล้ว ${nbc.length})`:''}</span>`:''}${fl.length?`<span class="badge b-bad">ไม่ตรงตัว ${fl.length}</span>`:''}${!t.max&&!t.min?'<span class="badge b-warn">ยังไม่ตั้งเกณฑ์อายุ</span>':''}${t.limit&&ps.length>t.limit?`<span class="badge b-bad">เกินจำนวน ${ps.length}/${t.limit}</span>`:''}</div></summary>
+   <div class="row" style="gap:6px">${miss.length?`<span class="badge b-warn">ยังไม่มา ${miss.length}</span>`:''}${nb.length?`<span class="badge b-bad">ไม่ผ่านเกณฑ์ ${nb.length}${nbc.length?` (มาแล้ว ${nbc.length})`:''}</span>`:''}${fl.length?`<span class="badge b-bad">ไม่ตรงตัว ${fl.length}</span>`:''}${!t.max&&!t.min?'<span class="badge b-warn">ยังไม่ตั้งเกณฑ์อายุ</span>':''}${ps.filter(p=>!PH[p.id]).length?`<span class="badge b-warn">ไม่มีรูปบัตร ${ps.filter(p=>!PH[p.id]).length}</span>`:''}${t.limit&&ps.length>t.limit?`<span class="badge b-bad">เกินจำนวน ${ps.length}/${t.limit}</span>`:''}</div></summary>
    ${nb.length?`<b style="color:var(--bad)">ไม่ผ่านเกณฑ์</b><ul>${nb.map(r=>li(r,r.e.txt+(r.at?' · มาแล้ว '+hm(r.at):''))).join('')}</ul>`:''}
    ${fl.length?`<b style="color:var(--bad)">คนที่มาไม่ตรงกับรูปในบัตร</b><ul>${fl.map(r=>li(r)).join('')}</ul>`:''}
    ${miss.length?`<b>ยังไม่มา (${miss.length})</b><ul>${miss.map(r=>li(r)).join('')}</ul>`:'<p class="here" style="margin:4px 0">มาครบทุกคน</p>'}
@@ -931,40 +941,81 @@ function parseDob(v){if(v==null||v==='')return '';if(typeof v==='number'&&v>1000
  else if(x=s.match(/^(\d{1,2})\s*([ก-๙.]+|[A-Za-z]+)\.?\s*(\d{2,4})/)){d=+x[1];y=+x[3];const k=x[2].replace(/\s/g,'');m=TMON.findIndex(n=>n.replace(/\./g,'')===k.replace(/\./g,''))+1||MON[k.slice(0,3).toUpperCase()]||0}
  else return '';
  if(y<100)y+=y>40?2500:2000;if(y>2400)y-=543;if(!(m>=1&&m<=12&&d>=1&&d<=31))return '';return `${y}-${pad(m)}-${pad(d)}`}
-let impRows=null;
-async function readSheet(f){if(/\.xlsx?$/i.test(f.name)){await loadJs('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');const wb=XLSX.read(await f.arrayBuffer(),{cellDates:false});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})}
- const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('\uFFFD'))t=new TextDecoder('windows-874').decode(b);return parseCsv(t)}
-$('iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
- try{const R=await readSheet(f),hi=R.findIndex(r=>r.some(c=>/ชื่อ|name/i.test(String(c))));if(hi<0)throw new Error('ไม่พบแถวหัวคอลัมน์ (ต้องมีคอลัมน์ "ชื่อ")');
-  const H=R[hi].map(c=>String(c).trim()),col={};H.forEach((h,i)=>{for(const k of ['team','cat','pre','firstEn','lastEn','full','cid','dob','amphoe','province','no','first','last'])if(col[k]==null&&IH[k].test(h)){col[k]=i;break}});
-  if(col.first==null&&col.full==null&&col.firstEn==null)throw new Error('ไม่พบคอลัมน์ชื่อ');
-  const defT=team($('rTeam').value),g=(r,k)=>col[k]==null?'':String(r[col[k]]??'').trim(),PRE=['ด.ช.','ด.ญ.','นาย','นางสาว','นาง'];
-  impRows=R.slice(hi+1).map((r,i)=>{let first=g(r,'first'),last=g(r,'last'),pre=g(r,'pre');
+let impRows=null,impTeams=null;
+const XLSXJS='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+const TH_={limit:/(จำนวน|limit)/i,max:/(อายุ.*(ไม่เกิน|สูงสุด)|^max)/i,min:/(อายุ.*(ไม่ต่ำกว่า|ต่ำสุด|ขั้นต่ำ)|^min)/i,mode:/(วิธี|mode)/i,dist:/(อำเภอ|district)/i,cat:/^(รุ่น|ประเภท|รายการ|cat)/i,name:/(ทีม|team)/i};
+const hdrRow=(R,f)=>R.slice(0,15).findIndex(r=>{const h=r.map(c=>String(c).trim());return h.filter(Boolean).length>=3&&f(h)});
+const isTeamHdr=h=>h.some(c=>TH_.max.test(c)||TH_.min.test(c))&&h.some(c=>TH_.name.test(c));
+const isPlayHdr=h=>h.some(c=>IH.dob.test(c))&&h.some(c=>IH.first.test(c)||IH.full.test(c)||IH.firstEn.test(c));
+async function readBook(f){if(/\.xlsx?$/i.test(f.name)){await loadJs(XLSXJS);const wb=XLSX.read(await f.arrayBuffer(),{cellDates:false});
+  const ns=wb.SheetNames.filter(n=>!/วิธีใช้|คำอธิบาย|คำชี้แจง|help/i.test(n)).sort((a,b)=>/ทีม|ผู้เข้า|รายชื่อ/.test(b)-/ทีม|ผู้เข้า|รายชื่อ/.test(a)),sh=ns.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}));return {teams:sh.find(R=>hdrRow(R,isTeamHdr)>=0)||null,players:sh.find(R=>hdrRow(R,isPlayHdr)>=0)||null}}
+ const b=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(b);if(t.includes('\uFFFD'))t=new TextDecoder('windows-874').decode(b);const R=parseCsv(t);
+ return hdrRow(R,isTeamHdr)>=0&&hdrRow(R,isPlayHdr)<0?{teams:R,players:null}:{teams:null,players:R}}
+const tKey=(n,c)=>String(n||'').trim()+'|'+String(c||'').trim();
+function parseTeams(R){const hi=hdrRow(R,isTeamHdr),H=R[hi].map(c=>String(c).trim()),col={};
+ H.forEach((h,i)=>{for(const k of ['limit','max','min','mode','dist','cat','name'])if(col[k]==null&&TH_[k].test(h)){col[k]=i;break}});
+ const g=(r,k)=>col[k]==null?'':String(r[col[k]]??'').trim(),num=v=>Math.max(0,parseInt(String(v).replace(/[๐-๙]/g,c=>c.charCodeAt(0)-3664))||0);
+ return R.slice(hi+1).filter(r=>g(r,'name')).map((r,i)=>{const d={name:g(r,'name'),cat:g(r,'cat'),max:num(g(r,'max')),min:num(g(r,'min')),mode:/ปีเกิด|year/i.test(g(r,'mode'))?'year':'date',limit:num(g(r,'limit')),dist:g(r,'dist')};
+  const old=S.teams.find(t=>tKey(t.name,t.cat)===tKey(d.name,d.cat));
+  const ch=old&&['max','min','mode','limit','dist'].filter(k=>String(old[k]||'')!==String(d[k]||''));
+  return {line:hi+i+2,d,old,ch,t:old?{...old,...d}:{id:uid(),...d}}})}
+function parsePlayers(R,TT){const hi=hdrRow(R,isPlayHdr),H=R[hi].map(c=>String(c).trim()),col={};
+ H.forEach((h,i)=>{for(const k of ['team','cat','pre','firstEn','lastEn','full','cid','dob','amphoe','province','no','first','last'])if(col[k]==null&&IH[k].test(h)){col[k]=i;break}});
+ const defT=team($('rTeam').value),g=(r,k)=>col[k]==null?'':String(r[col[k]]??'').trim(),PRE=['ด.ช.','ด.ญ.','นาย','นางสาว','นาง'];
+ const rows=R.slice(hi+1).map((r,i)=>{let first=g(r,'first'),last=g(r,'last'),pre=g(r,'pre');
    if(!first&&g(r,'full')){let n=g(r,'full');const pm=n.match(/^(ด\.?\s*ช\.?|ด\.?\s*ญ\.?|เด็กชาย|เด็กหญิง|นางสาว|นาย|นาง)\s*/);if(pm){pre=pre||pm[1];n=n.slice(pm[0].length)}[first,...last]=n.split(/\s+/);last=last.join(' ')}
    pre=({'เด็กชาย':'ด.ช.','เด็กหญิง':'ด.ญ.'})[pre]||PRE.find(x=>x.replace(/\./g,'')===pre.replace(/[\s.]/g,''))||pre;
    const tn=g(r,'team'),cat=g(r,'cat'),cid=g(r,'cid').replace(/\D/g,''),dobRaw=col.dob==null?'':r[col.dob];
    return {line:hi+i+2,tn,cat,p:{cid,pre,first,last,firstEn:g(r,'firstEn'),lastEn:g(r,'lastEn'),dob:parseDob(dobRaw),dobRaw:String(dobRaw),amphoe:normA(g(r,'amphoe')),province:g(r,'province').replace(/^(จ\s*\.|จังหวัด)\s*/,''),no:g(r,'no')}}}).filter(x=>x.p.first||x.p.firstEn);
-  if(!impRows.length)throw new Error('ไม่พบรายชื่อในไฟล์');
-  if(col.team==null&&!defT)throw new Error('ไฟล์ไม่มีคอลัมน์ "ทีม" และยังไม่ได้เลือกทีม');
-  const findT=x=>x.tn?S.teams.find(t=>t.name.trim()===x.tn&&(!x.cat||!t.cat||t.cat.trim()===x.cat)):defT,newT=new Set(),seen=new Set();
-  for(const x of impRows){const t=findT(x);x.t=t;x.key=(x.tn||'')+'|'+(x.cat||'');if(!t)newT.add(x.tn+(x.cat?' – '+x.cat:''));x.err=[];x.warn=[];
-   if(x.p.cid&&!cidValid(x.p.cid))x.warn.push('เลขบัตรไม่ถูกต้อง');if(!x.p.cid)x.warn.push('ไม่มีเลขบัตร');
-   if(!x.p.dob)x.err.push(x.p.dobRaw?`อ่านวันเกิดไม่ได้ (${x.p.dobRaw})`:'ไม่มีวันเกิด');
-   const k=x.p.cid+'|'+x.key;if(x.p.cid&&(seen.has(k)||(t&&S.players.some(p=>p.cid===x.p.cid&&p.teamId===t.id))))x.err.push('มีชื่อในทีมนี้แล้ว');seen.add(k);
-   if(t&&x.p.dob){const e=elig(x.p.dob,t,x.p.amphoe);if(!e.ok)x.warn.push(e.txt)}
-   if(x.p.cid&&S.players.some(p=>p.cid===x.p.cid&&(!t||p.teamId!==t.id)))x.warn.push('มีชื่อในรายการอื่นด้วย')}
-  const ok=impRows.filter(x=>!x.err.length),bad=impRows.filter(x=>x.err.length),wn=ok.filter(x=>x.warn.length);
-  $('iOut').innerHTML=`<div class="msg ${bad.length?'warn':'ok'}" style="margin-top:10px">พบ ${impRows.length} คน · นำเข้าได้ ${ok.length} คน${bad.length?` · ข้าม ${bad.length} คน`:''}${wn.length?` · มีหมายเหตุ ${wn.length} คน`:''}</div>
-   ${newT.size?`<div class="msg warn">จะสร้างทีมใหม่ ${newT.size} ทีม: ${[...newT].map(esc).join(', ')} <b>อย่าลืมไปตั้งเกณฑ์อายุของทีมใหม่ที่แท็บ "ทีม / ตั้งค่า"</b></div>`:''}
-   <div class="scroll" style="max-height:320px"><table><thead><tr><th>แถว</th><th>ชื่อ</th><th>ทีม</th><th>วันเกิด</th><th>หมายเหตุ</th></tr></thead><tbody>${impRows.map(x=>`<tr><td>${x.line}</td><td>${esc(fullName(x.p))}</td><td>${esc(x.t?tLabel(x.t):x.tn+' (ใหม่)')}</td><td>${x.p.dob?thDate(x.p.dob):'-'}</td><td>${x.err.map(m=>`<span class="badge b-bad">${esc(m)}</span> `).join('')}${x.warn.map(m=>`<span class="badge b-warn">${esc(m)}</span> `).join('')}</td></tr>`).join('')}</tbody></table></div>
-   <div class="row" style="margin-top:10px"><button class="pri" id="iGo" ${ok.length?'':'disabled'}>นำเข้า ${ok.length} คน</button><button id="iCancel">ยกเลิก</button></div>`;
-  $('iCancel').onclick=()=>{impRows=null;$('iOut').innerHTML=''};
-  $('iGo').onclick=()=>{const made={};let n=0;for(const x of impRows){if(x.err.length)continue;let t=x.t;
+ if(rows.length&&col.team==null&&!defT)throw new Error('ไฟล์ไม่มีคอลัมน์ "ทีม" และยังไม่ได้เลือกทีม');
+ const findT=x=>{if(!x.tn)return defT;const c=TT.filter(t=>t.name.trim()===x.tn);return c.find(t=>String(t.cat||'').trim()===x.cat)||(!x.cat&&c.length===1?c[0]:null)||(x.cat?null:c[0])},seen=new Set();
+ for(const x of rows){const t=findT(x);x.t=t;x.key=tKey(x.tn,x.cat);x.err=[];x.warn=[];
+  if(x.p.cid&&!cidValid(x.p.cid))x.warn.push('เลขบัตรไม่ถูกต้อง');if(!x.p.cid)x.warn.push('ไม่มีเลขบัตร');
+  if(!x.p.dob)x.err.push(x.p.dobRaw?`อ่านวันเกิดไม่ได้ (${x.p.dobRaw})`:'ไม่มีวันเกิด');
+  const k=x.p.cid+'|'+(t?t.id:x.key);if(x.p.cid&&(seen.has(k)||(t&&S.players.some(p=>p.cid===x.p.cid&&p.teamId===t.id))))x.err.push('มีชื่อในทีมนี้แล้ว');seen.add(k);
+  if(t&&x.p.dob&&(t.max||t.min||distList(t).length)){const e=elig(x.p.dob,t,x.p.amphoe);if(!e.ok)x.warn.push(e.txt)}
+  if(x.p.cid&&(S.players.some(p=>p.cid===x.p.cid&&(!t||p.teamId!==t.id))||rows.some(y=>y!==x&&y.p.cid===x.p.cid&&y.key!==x.key)))x.warn.push('ลงหลายรายการ')}
+ return rows}
+$('iFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{const B=await readBook(f);if(!B.teams&&!B.players)throw new Error('ไม่พบแผ่นงาน "ทีม" หรือ "ผู้เข้าแข่งขัน" (แถวหัวคอลัมน์ต้องมี ชื่อ และ วันเกิด)');
+  impTeams=B.teams?parseTeams(B.teams):[];const TT=[...S.teams.filter(t=>!impTeams.some(x=>x.old===t)),...impTeams.map(x=>x.t)];
+  impRows=B.players?parsePlayers(B.players,TT):[];if(!impTeams.length&&!impRows.length)throw new Error('ไม่พบข้อมูลในไฟล์');
+  const nt=impTeams.filter(x=>!x.old),ut=impTeams.filter(x=>x.old&&x.ch.length),ok=impRows.filter(x=>!x.err.length),bad=impRows.filter(x=>x.err.length),wn=ok.filter(x=>x.warn.length);
+  const autoT=[...new Set(ok.filter(x=>!x.t).map(x=>x.tn+(x.cat?' – '+x.cat:'')))];
+  const byT={};for(const x of impRows){const k=x.t?tLabel(x.t):x.tn+(x.cat?' – '+x.cat:'')+' (ใหม่)';(byT[k]=byT[k]||[]).push(x)}
+  const li=x=>`<tr><td>${x.line}</td><td>${esc(fullName(x.p))}</td><td>${x.p.dob?thDate(x.p.dob):'-'}</td><td>${x.err.map(m=>`<span class="badge b-bad">${esc(m)}</span> `).join('')}${x.warn.map(m=>`<span class="badge b-warn">${esc(m)}</span> `).join('')}</td></tr>`;
+  $('iOut').innerHTML=`<div class="msg ${bad.length?'warn':'ok'}" style="margin-top:10px">${impTeams.length?`ทีม: ใหม่ ${nt.length} · ปรับเกณฑ์ ${ut.length} · เหมือนเดิม ${impTeams.length-nt.length-ut.length}<br>`:''}${impRows.length?`ผู้เข้าแข่งขัน ${impRows.length} คน · นำเข้าได้ ${ok.length}${bad.length?` · ข้าม ${bad.length}`:''}${wn.length?` · มีหมายเหตุ ${wn.length}`:''}`:''}</div>
+   ${impTeams.length?`<div class="scroll"><table><thead><tr><th>ทีม</th><th>เกณฑ์</th><th></th></tr></thead><tbody>${impTeams.map(x=>`<tr><td>${esc(tLabel(x.t))}</td><td>${esc(rule(x.t))}${x.t.limit?' · ไม่เกิน '+x.t.limit+' คน':''}</td><td>${!x.old?'<span class="badge b-ok">ใหม่</span>':x.ch.length?'<span class="badge b-warn">ปรับเกณฑ์</span>':'<span class="mute">มีแล้ว</span>'}${!x.t.max&&!x.t.min?' <span class="badge b-warn">ไม่ได้กำหนดอายุ</span>':''}</td></tr>`).join('')}</tbody></table></div>`:''}
+   ${autoT.length?`<div class="msg warn">ไม่พบทีมเหล่านี้ในแผ่นงาน "ทีม" จะสร้างให้แบบยังไม่มีเกณฑ์อายุ: ${autoT.map(esc).join(', ')}</div>`:''}
+   ${Object.entries(byT).map(([k,xs])=>`<details class="dt" ${xs.some(x=>x.err.length||x.warn.length)?'open':''}><summary><b>${esc(k)}</b> <span class="badge b-ok">${xs.filter(x=>!x.err.length).length} คน</span>${xs.some(x=>x.err.length)?` <span class="badge b-bad">ข้าม ${xs.filter(x=>x.err.length).length}</span>`:''}</summary><div class="scroll"><table><thead><tr><th>แถว</th><th>ชื่อ</th><th>วันเกิด</th><th>หมายเหตุ</th></tr></thead><tbody>${xs.map(li).join('')}</tbody></table></div></details>`).join('')}
+   <div class="row" style="margin-top:10px"><button class="pri" id="iGo" ${ok.length||nt.length||ut.length?'':'disabled'}>นำเข้า${impTeams.length?` ${nt.length+ut.length} ทีม`:''}${impRows.length?` ${ok.length} คน`:''}</button><button id="iCancel">ยกเลิก</button></div>`;
+  $('iCancel').onclick=()=>{impRows=impTeams=null;$('iOut').innerHTML=''};
+  $('iGo').onclick=()=>{for(const x of impTeams){if(x.old)Object.assign(x.old,x.d);else S.teams.push(x.t)}
+   const made={};let n=0;for(const x of impRows){if(x.err.length)continue;let t=x.t&&(S.teams.find(y=>y.id===x.t.id)||x.t);
     if(!t){t=made[x.key];if(!t){t=made[x.key]={id:uid(),name:x.tn,cat:x.cat,max:0,min:0,mode:'date',limit:0,dist:''};S.teams.push(t)}}
-    const {dobRaw,...p}=x.p;S.players.push({id:uid(),teamId:t.id,...p,added:new Date().toISOString()});n++}
-   impRows=null;save();renderAll();$('iOut').innerHTML=`<div class="msg ok" style="margin-top:10px">นำเข้าแล้ว ${n} คน${Object.keys(made).length?` · สร้างทีมใหม่ ${Object.keys(made).length} ทีม (ยังไม่ได้ตั้งเกณฑ์อายุ)`:''}</div>`;toast(`นำเข้าแล้ว ${n} คน`)};
+    const {dobRaw,...p}=x.p,oph=p.cid&&S.players.filter(y=>y.cid===p.cid).map(y=>PH[y.id]).find(Boolean),id=uid();S.players.push({id,teamId:t.id,...p,added:new Date().toISOString()});if(oph)phPut(id,oph);n++}
+   const tn=nt.length+ut.length;impRows=impTeams=null;save();renderAll();$('iOut').innerHTML=`<div class="msg ok" style="margin-top:10px">นำเข้าแล้ว${tn?` ${tn} ทีม`:''} ${n} คน${Object.keys(made).length?` · สร้างทีมใหม่ ${Object.keys(made).length} ทีม (ยังไม่ได้ตั้งเกณฑ์อายุ)`:''}</div>`;toast(`นำเข้าแล้ว ${n} คน`)};
  }catch(err){$('iOut').innerHTML=`<div class="msg bad" style="margin-top:10px">${esc(err.message||'อ่านไฟล์ไม่ได้')}</div>`}};
-$('iTpl').onclick=()=>{const t=team($('rTeam').value);download('ตัวอย่างรายชื่อ.csv','\uFEFF'+[['ทีม','รุ่น','คำนำหน้า','ชื่อ','นามสกุล','เลขบัตร','วันเกิด','อำเภอ','จังหวัด','เบอร์เสื้อ'],[t?.name||'โรงเรียนตัวอย่าง',t?.cat||'U12 ชาย','ด.ช.','สมชาย','ใจดี','1234567890121','02/03/2557','โนนสูง','นครราชสีมา','10']].map(r=>r.map(v=>`"${v}"`).join(',')).join('\r\n'),'text/csv;charset=utf-8')};
+// แบบฟอร์ม Excel: แผ่น "วิธีใช้", "ทีม", "ผู้เข้าแข่งขัน"
+$('iTpl').onclick=async()=>{const b=$('iTpl');b.disabled=true;try{await loadJs(XLSXJS);const U=XLSX.utils,wb=U.book_new();
+ const PH_=['ทีม','รุ่น','คำนำหน้า','ชื่อ','นามสกุล','เลขบัตรประชาชน','วันเกิด','อำเภอ','จังหวัด','เบอร์เสื้อ'];
+ const how=U.aoa_to_sheet([['แบบฟอร์มนำเข้าทีมและผู้เข้าแข่งขัน'+(S.comp.name?' – '+S.comp.name:'')],[],
+  ['1. แผ่นงาน "ทีม": 1 แถว = 1 ทีม/รุ่น ใส่อายุไม่เกิน (และไม่ต่ำกว่า ถ้ามี) วิธีคิดอายุใส่ "อายุเต็มปี" หรือ "ตามปีเกิด"'],
+  ['   ทีมเดียวกันแข่งหลายรุ่น ให้ใส่ชื่อทีมซ้ำได้ แต่รุ่นต่างกัน เช่น บ้านโนนสูง / U12 และ บ้านโนนสูง / U15'],
+  ['   ถ้าชื่อทีมและรุ่นตรงกับที่มีในแอปแล้ว จะปรับเกณฑ์ตามไฟล์ (รายชื่อเดิมไม่หาย)'],
+  ['2. แผ่นงาน "ผู้เข้าแข่งขัน": 1 แถว = 1 คนต่อ 1 รายการ ช่องทีมและรุ่นต้องสะกดตรงกับแผ่นงาน "ทีม"'],
+  ['   คนเดียวลงหลายรายการ ให้ใส่หลายแถว (ทีม/รุ่นต่างกัน) ระบบจะแจ้งว่าลงหลายรายการ'],
+  ['3. เลขบัตร 13 หลัก ใส่ติดกันหรือมีขีด/ช่องว่างก็ได้  วันเกิดใส่ วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) เช่น 02/03/2557'],
+  ['4. ไม่ต้องแนบรูปบัตรในไฟล์นี้ รูปบัตรเก็บด้วยการสแกนบัตรในแอป (ดูข้อ 5)'],
+  ['5. หลังนำเข้า: สแกนบัตรที่หน้า "เพิ่มผู้เข้าแข่งขัน" แล้วกด "เก็บรูปบัตร" หรือรอสแกนตอนเช็คชื่อวันแรก ระบบจะเก็บรูปให้อัตโนมัติ'],[],
+  ['ตัวอย่าง'],PH_,['บ้านโนนสูง','U12','ด.ช.','สมชาย','ใจดี','1-2345-67890-12-1','02/03/2557','โนนสูง','นครราชสีมา','10']]);how['!cols']=[{wch:16},{wch:8},{wch:10},{wch:14},{wch:14},{wch:20},{wch:12},{wch:12},{wch:12},{wch:10}];
+ const TS=S.teams.length?S.teams.map(t=>[t.name,t.cat||'',t.max||'',t.min||'',t.mode==='year'?'ตามปีเกิด':'อายุเต็มปี',t.limit||'',t.dist||'']):[['บ้านโนนสูง','U12',12,'','อายุเต็มปี',15,''],['บ้านโนนสูง','U15',15,'','อายุเต็มปี',15,'']];
+ const tw=U.aoa_to_sheet([['ชื่อทีม','รุ่น','อายุไม่เกิน (ปี)','อายุไม่ต่ำกว่า (ปี)','วิธีคิดอายุ','จำนวนผู้เล่นสูงสุด','อำเภอที่อนุญาต (คั่นด้วย ,)'],...TS]);tw['!cols']=[{wch:22},{wch:10},{wch:14},{wch:16},{wch:14},{wch:16},{wch:28}];
+ const pw=U.aoa_to_sheet([PH_]);for(let r=1;r<=500;r++)for(const c of [5,6])pw[U.encode_cell({r,c})]={t:'s',v:'',z:'@'};pw['!ref']='A1:J501';
+ pw['!cols']=[{wch:22},{wch:10},{wch:10},{wch:16},{wch:18},{wch:20},{wch:12},{wch:14},{wch:14},{wch:10}];
+ U.book_append_sheet(wb,how,'วิธีใช้');U.book_append_sheet(wb,tw,'ทีม');U.book_append_sheet(wb,pw,'ผู้เข้าแข่งขัน');
+ download(`แบบฟอร์มนำเข้า-${safeName(S.comp.name||'การแข่งขัน')}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+ catch(e){toast('สร้างแบบฟอร์มไม่ได้ (ต้องต่ออินเทอร์เน็ตครั้งแรก)')}finally{b.disabled=false}};
 
 function renderAll(){renderDash();renderSetup();renderReg();checkForm();renderCheck();renderReport();
  const n=Object.values(S.att).reduce((a,o)=>a+Object.keys(o).length,0);$('dStat').textContent=`มี ${S.teams.length} ทีม · ${S.players.length} คน · บันทึกเช็คชื่อ ${n} ครั้ง`}
