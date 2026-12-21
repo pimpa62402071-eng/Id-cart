@@ -59,10 +59,10 @@ td.c,th.c{text-align:center}
 .team{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .team b{font-size:17px}
 .mute{color:var(--mute);font-size:14px}
-.dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
 .dlg.on{display:flex}
 .dlg>div{background:#fff;border-radius:14px;padding:18px;max-width:420px;width:100%}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14181d;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#14181d;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:31}
 .toast.on{opacity:1}
 .ph{width:44px;height:56px;object-fit:cover;border-radius:6px;background:#eee}
 .rephead{display:none}
@@ -105,6 +105,17 @@ details.dt[open]>summary{margin-bottom:8px}
 .dt .bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:6px 0}.dt .bar i{display:block;height:100%;background:var(--ok)}
 .dt ul{margin:4px 0 8px;padding-left:20px}.dt li{margin:2px 0}
 .multi{background:var(--pri2);color:var(--pri)}
+.plink{color:inherit;text-decoration:underline dotted #9aa3ac;text-underline-offset:3px;cursor:pointer}
+#prof{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}#prof.on{display:block}
+#prof .phd{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;background:var(--pri);color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+#prof .phd button{background:transparent;border:0;color:#fff;font-size:26px;min-width:44px;min-height:44px;padding:0}
+#prof .phd b{font:700 18px Prompt,sans-serif;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#prof .pbody{max-width:760px;margin:0 auto;padding:12px}
+.pimg{width:100%;max-width:520px;display:block;margin:0 auto;border-radius:12px;background:#eee}
+.kv{display:grid;grid-template-columns:8.5em 1fr;gap:6px 10px;margin:0}.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0}
+.days div{border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;font-size:14px}
+.days .in{background:var(--okbg);border-color:#9fd5b2}.days .fl{background:var(--badbg);border-color:#f0aaa5}.days .td{outline:2px solid var(--pri)}
 @media(max-width:600px){table{font-size:13px}
  .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}
  .stack td{display:flow-root;border:0;padding:3px 0 3px 7.5em;text-align:left!important;font-size:15px}
@@ -291,6 +302,7 @@ details.dt[open]>summary{margin-bottom:8px}
   <p class="snote">ข้อมูลบนบัตรใช้เพื่อตรวจสอบสิทธิ์ผู้เข้าแข่งขันเท่านั้น<br>วางบัตรบนพื้นเรียบ ให้ตราครุฑอยู่ซ้ายบน รูปหน้าอยู่ขวาล่าง</p>
  </div>
 </div>
+<div id="prof" role="dialog" aria-label="ข้อมูลผู้เข้าแข่งขัน"><div class="phd"><button id="pfClose" aria-label="ย้อนกลับ">&#8592;</button><b id="pfTitle"></b></div><div class="pbody" id="pfBody"></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="firebase-config.js"></script>
@@ -645,7 +657,7 @@ function renderReg(){
  $('ampList').innerHTML=[...new Set([...distList(t),...S.teams.flatMap(distList)])].map(a=>`<option value="${esc(a)}">`).join('');
  $('rTeamInfo').textContent=t?'เกณฑ์: '+rule(t):'ยังไม่มีทีม – ไปที่แท็บ "ทีม / ตั้งค่า" เพื่อเพิ่มทีมก่อน';
  const ps=S.players.filter(p=>t&&p.teamId===t.id);$('rListTitle').textContent=t?`รายชื่อทีม ${t.name} (${ps.length}${t.limit?'/'+t.limit:''} คน)`:'รายชื่อในทีม';
- $('rList').innerHTML=ps.length?`<div class="scroll"><table><thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>เลขบัตร</th><th>วันเกิด</th><th>อำเภอ</th><th>อายุ</th><th></th></tr></thead><tbody>${ps.map((p,i)=>{const e=elig(p.dob,t,p.amphoe);return `<tr><td>${i+1}</td><td>${PH[p.id]?'':'<span class="badge b-warn">ไม่มีรูป</span> '}${esc(fullName(p))}${p.no?` <span class="mute">#${esc(p.no)}</span>`:''}${others(p).length?`<br><span class="badge multi">ลงรายการอื่นด้วย: ${others(p).map(x=>esc(tLabel(team(x.teamId)))).join(', ')}</span>`:''}</td><td>${esc(maskCid(p.cid))}</td><td>${thDate(p.dob)}</td><td>${esc(p.amphoe||'-')}</td><td><span class="badge ${e.cls}">${e.a??'-'}${e.ok?'':' ✗'}</span></td><td class="row" style="flex-wrap:nowrap"><button class="sm" data-a="edit" data-id="${p.id}">แก้ไข</button><button class="sm danger" data-a="del" data-id="${p.id}">ลบ</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">ยังไม่มีรายชื่อ</p>';
+ $('rList').innerHTML=ps.length?`<div class="scroll"><table><thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>เลขบัตร</th><th>วันเกิด</th><th>อำเภอ</th><th>อายุ</th><th></th></tr></thead><tbody>${ps.map((p,i)=>{const e=elig(p.dob,t,p.amphoe);return `<tr><td>${i+1}</td><td>${PH[p.id]?'':'<span class="badge b-warn">ไม่มีรูป</span> '}<a class="plink" data-prof="${p.id}">${esc(fullName(p))}</a>${p.no?` <span class="mute">#${esc(p.no)}</span>`:''}${others(p).length?`<br><span class="badge multi">ลงรายการอื่นด้วย: ${others(p).map(x=>esc(tLabel(team(x.teamId)))).join(', ')}</span>`:''}</td><td>${esc(maskCid(p.cid))}</td><td>${thDate(p.dob)}</td><td>${esc(p.amphoe||'-')}</td><td><span class="badge ${e.cls}">${e.a??'-'}${e.ok?'':' ✗'}</span></td><td class="row" style="flex-wrap:nowrap"><button class="sm" data-a="edit" data-id="${p.id}">แก้ไข</button><button class="sm danger" data-a="del" data-id="${p.id}">ลบ</button></td></tr>`}).join('')}</tbody></table></div>`:'<p class="mute">ยังไม่มีรายชื่อ</p>';
 }
 
 // ---- เช็คชื่อ
@@ -662,7 +674,7 @@ function verify(p,scan){const d=$('kDay').value,t=team(p.teamId),e=elig(p.dob,t,
  pend={p,via:scan?'scan':'manual'};
  $('kMsg').innerHTML=`<div class="vf ${e.ok?'ok':'bad'}">
   <div class="verdict ${e.ok?'ok':'bad'}">${e.ok?'✓ ผ่านเกณฑ์':'✗ ไม่ผ่านเกณฑ์'}<br><span style="font-size:17px">${esc(e.txt)}</span></div>
-  <h2 style="margin:12px 0 0">${esc(fullName(p))}${p.no?' #'+esc(p.no):''}</h2>
+  <h2 style="margin:12px 0 0"><a class="plink" data-prof="${p.id}">${esc(fullName(p))}</a>${p.no?' #'+esc(p.no):''}</h2>
   ${others(p).length?`<div class="msg warn" style="margin:8px 0 0">คนนี้ลงหลายรายการ: ${others(p).map(x=>esc(tLabel(team(x.teamId)))+(S.att[x.id]?.[d]?' (เช็คชื่อแล้ว)':'')).join(', ')} · ตอนนี้กำลังเช็คชื่อรายการ "${esc(tLabel(t))}"</div>`:''}
   <div class="mute">ทีม ${esc(t?.name)} · เกิด ${thDate(p.dob)}${p.amphoe?' · อ.'+esc(p.amphoe)+(p.province?' จ.'+esc(p.province):''):''} · ${esc(maskCid(p.cid))}</div>
   <div class="pics">${PH[p.id]?`<figure><img src="${PH[p.id]}" alt=""><figcaption>รูปบัตรตอนลงทะเบียน</figcaption></figure>`:''}${scan?.url?`<figure><img src="${scan.url}" alt=""><figcaption>บัตรที่สแกนตอนนี้</figcaption></figure>`:''}</div>
@@ -712,7 +724,7 @@ function renderCheck(){
  const n=ps.filter(p=>S.att[p.id]?.[d]).length;
  $('kTitle').textContent=`วันที่ ${+d+1}${S.comp.start?' ('+thDate(dayDate(+d))+')':''}`;$('kCount').textContent=`มาแล้ว ${n}/${ps.length}`;
  $('kBody').innerHTML=ps.map(p=>{const t=team(p.teamId),e=elig(p.dob,t,p.amphoe),at=S.att[p.id]?.[d];
-  return `<tr><td>${esc(fullName(p))}${p.no?` <span class="mute">#${esc(p.no)}</span>`:''}${others(p).length?` <span class="badge multi" title="${esc(others(p).map(x=>tLabel(team(x.teamId))).join(', '))}">+${others(p).length} รายการ</span>`:''}</td><td>${esc(t?.name)}</td><td class="c">${e.a??'-'}</td><td>${esc(p.amphoe||'-')}</td><td class="c"><span class="badge ${e.cls}" title="${esc(e.txt)}">${e.ok?'ผ่าน':'ไม่ผ่าน'}</span></td><td class="c">${at?`<span class="here">มา ${hm(at)}</span>`:'<span class="miss">ยังไม่มา</span>'}</td><td>${at?`<button class="sm" data-a="undo" data-id="${p.id}">ยกเลิก</button>`:`<button class="sm pri" data-a="in" data-id="${p.id}">เช็คชื่อ</button>`}</td></tr>`}).join('')||'<tr><td colspan="7" class="mute">ไม่มีรายชื่อ</td></tr>';
+  return `<tr><td><a class="plink" data-prof="${p.id}">${esc(fullName(p))}</a>${p.no?` <span class="mute">#${esc(p.no)}</span>`:''}${others(p).length?` <span class="badge multi" title="${esc(others(p).map(x=>tLabel(team(x.teamId))).join(', '))}">+${others(p).length} รายการ</span>`:''}</td><td>${esc(t?.name)}</td><td class="c">${e.a??'-'}</td><td>${esc(p.amphoe||'-')}</td><td class="c"><span class="badge ${e.cls}" title="${esc(e.txt)}">${e.ok?'ผ่าน':'ไม่ผ่าน'}</span></td><td class="c">${at?`<span class="here">มา ${hm(at)}</span>`:'<span class="miss">ยังไม่มา</span>'}</td><td>${at?`<button class="sm" data-a="undo" data-id="${p.id}">ยกเลิก</button>`:`<button class="sm pri" data-a="in" data-id="${p.id}">เช็คชื่อ</button>`}</td></tr>`}).join('')||'<tr><td colspan="7" class="mute">ไม่มีรายชื่อ</td></tr>';
 }
 
 // ---- รายงาน
@@ -908,12 +920,44 @@ function renderOnline(){
   <button id="olOut">ออกจากระบบ (ใช้แบบเครื่องเดียว)</button>`;
  $('olOut').onclick=async()=>{if(await ask('ออกจากระบบ? ข้อมูลล่าสุดยังอยู่ในเครื่องนี้ แต่จะไม่ซิงก์กับเครื่องอื่นจนกว่าจะเข้าสู่ระบบใหม่'))fbLogout('ออกจากระบบแล้ว')};
 }
+// ---- โปรไฟล์ผู้เข้าแข่งขัน
+let profId=null,profFull=false;
+function openProf(id){const p=S.players.find(x=>x.id===id);if(!p)return;if(!$('prof').classList.contains('on'))history.pushState({prof:1},'');profId=id;profFull=false;$('prof').classList.add('on');renderProf();$('prof').scrollTop=0}
+function closeProf(back=true){if(!$('prof').classList.contains('on'))return;$('prof').classList.remove('on');profId=null;if(back&&history.state?.prof)history.back()}
+addEventListener('popstate',()=>closeProf(false));$('pfClose').onclick=()=>closeProf();
+document.addEventListener('click',e=>{const a=e.target.closest('[data-prof]');if(a&&!a.closest('#prof')){e.preventDefault();openProf(a.dataset.prof)}});
+function renderProf(){if(!profId)return;const p=S.players.find(x=>x.id===profId);if(!p){closeProf();return}
+ const es=[p,...others(p)],ph=es.map(x=>PH[x.id]).find(Boolean),td=[...Array(S.comp.days).keys()].find(i=>dayDate(i)===today());
+ $('pfTitle').textContent=fullName(p);
+ $('pfBody').innerHTML=`<div class="card">${ph?`<img class="pimg" src="${ph}" alt="รูปบัตร">`:`<div class="msg warn" style="margin:0">ยังไม่มีรูปบัตร: สแกนบัตรที่แท็บ "เพิ่มผู้เข้าแข่งขัน" แล้วกด "เก็บรูปบัตรนี้" หรือสแกนตอนเช็คชื่อ</div>`}
+  <h2 style="margin:12px 0 8px">${esc(fullName(p))}${p.no?` <span class="badge b-warn">#${esc(p.no)}</span>`:''}</h2>
+  <dl class="kv">${(p.firstEn||p.lastEn)?`<dt>ชื่ออังกฤษ</dt><dd>${esc([p.firstEn,p.lastEn].filter(Boolean).join(' '))}</dd>`:''}
+   <dt>เลขบัตร</dt><dd>${p.cid?`${esc(profFull?fmtCid(p.cid):maskCid(p.cid))} <button class="sm" id="pfCid">${profFull?'ซ่อน':'แสดงเต็ม'}</button>${cidValid(p.cid)?'':' <span class="badge b-bad">เลขไม่ถูกต้อง</span>'}`:'<span class="badge b-warn">ไม่มี</span>'}</dd>
+   <dt>วันเกิด</dt><dd>${thDate(p.dob)}${p.dob?` · อายุ ${ageOf(p.dob)} ปี <span class="mute">(ณ ${thDate(refDate())})</span>`:''}</dd>
+   <dt>ที่อยู่ตามบัตร</dt><dd>${p.amphoe?'อ.'+esc(p.amphoe):'-'}${p.province?' จ.'+esc(p.province):''}</dd>
+   <dt>ลงทะเบียนเมื่อ</dt><dd>${p.added?new Date(p.added).toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'}):'-'}</dd>
+   <dt>ลงแข่ง</dt><dd>${es.length} รายการ</dd></dl></div>
+ ${es.map(x=>{const t=team(x.teamId),e=elig(x.dob,t,x.amphoe),ds=[...Array(S.comp.days).keys()],n=ds.filter(d=>S.att[x.id]?.[d]).length;
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(tLabel(t))}</h3><span class="badge ${e.cls}">${e.ok?'✓ ผ่านเกณฑ์':'✗ ไม่ผ่านเกณฑ์'}</span></div>
+   <p class="mute" style="margin:4px 0">เกณฑ์ ${esc(rule(t))}</p><div class="msg ${e.ok?'ok':'bad'}" style="margin:6px 0">${esc(e.txt)}</div>
+   <b>การมาแสดงตน ${n}/${S.comp.days} วัน</b>
+   <div class="days">${ds.map(d=>{const at=S.att[x.id]?.[d],fl=(S.flags||[]).filter(f=>f.pid===x.id&&f.day===d);
+    return `<div class="${at?'in':fl.length?'fl':''} ${d===td?'td':''}"><b>วันที่ ${d+1}</b>${S.comp.start?`<br><span class="mute">${thShort(dayDate(d))}</span>`:''}<br>${at?`<span class="here">มา ${hm(at)}</span>`:fl.length?`<span style="color:var(--bad);font-weight:700">ไม่ตรงตัว</span><br><span class="mute">${hm(fl[fl.length-1].at)}</span>`:'<span class="miss">–</span>'}</div>`}).join('')}</div>
+   <div class="row"><button class="pri" data-pa="in" data-x="${x.id}">${td!=null&&S.att[x.id]?.[td]?'ดูการเช็คชื่อวันนี้':'เช็คชื่อ'}</button><button data-pa="edit" data-x="${x.id}">แก้ไขข้อมูล</button><button class="danger" data-pa="del" data-x="${x.id}">ลบออกจากรายการนี้</button></div></div>`}).join('')}`;
+ $('pfCid')&&($('pfCid').onclick=()=>{profFull=!profFull;renderProf()});
+}
+$('pfBody').onclick=async e=>{const b=e.target.closest('[data-pa]');if(!b)return;const x=S.players.find(y=>y.id===b.dataset.x);if(!x)return;
+ if(b.dataset.pa==='in'){closeProf();document.querySelector('nav button[data-t=t-check]').click();$('kTeam').value=x.teamId;renderCheck();verify(x,null)}
+ if(b.dataset.pa==='edit'){closeProf();document.querySelector('nav button[data-t=t-reg]').click();$('rTeam').value=x.teamId;renderReg();$('rList').querySelector(`[data-a=edit][data-id="${x.id}"]`)?.click()}
+ if(b.dataset.pa==='del'&&await ask(`ลบ ${fullName(x)} ออกจาก "${tLabel(team(x.teamId))}"? (ประวัติเช็คชื่อของรายการนี้จะหายด้วย)`)){const rest=others(x),keep=PH[x.id];S.players=S.players.filter(y=>y!==x);delete S.att[x.id];phDel(x.id);save();
+  if(rest.length){if(!rest.some(y=>PH[y.id])&&keep)phPut(rest[0].id,keep);profId=rest[0].id;renderProf()}else closeProf();renderAll();toast('ลบแล้ว')}};
+
 // ---- ภาพรวมวันนี้
 function renderDash(){dayOpts('dDay');const d=$('dDay').value;let tot=0,came=0,bad=0,badCame=0,flag=0;
  const html=S.teams.map(t=>{const ps=S.players.filter(p=>p.teamId===t.id),rows=ps.map(p=>({p,e:elig(p.dob,t,p.amphoe),at:S.att[p.id]?.[d],fl:(S.flags||[]).some(f=>f.pid===p.id&&f.day===+d)}));
   const c=rows.filter(r=>r.at),miss=rows.filter(r=>!r.at),nb=rows.filter(r=>!r.e.ok),nbc=c.filter(r=>!r.e.ok),fl=rows.filter(r=>r.fl);
   tot+=ps.length;came+=c.length;bad+=nb.length;badCame+=nbc.length;flag+=fl.length;const pc=ps.length?Math.round(c.length/ps.length*100):0;
-  const li=(r,x)=>`<li>${esc(fullName(r.p))}${r.p.no?' #'+esc(r.p.no):''}${x?` <span class="mute">${esc(x)}</span>`:''}${others(r.p).length?` <span class="badge multi">+${others(r.p).length} รายการ</span>`:''}</li>`;
+  const li=(r,x)=>`<li><a class="plink" data-prof="${r.p.id}">${esc(fullName(r.p))}</a>${r.p.no?' #'+esc(r.p.no):''}${x?` <span class="mute">${esc(x)}</span>`:''}${others(r.p).length?` <span class="badge multi">+${others(r.p).length} รายการ</span>`:''}</li>`;
   return `<details class="dt"><summary><div class="row" style="justify-content:space-between"><b>${esc(tLabel(t))}</b><span class="badge ${c.length===ps.length&&ps.length?'b-ok':'b-warn'}">มา ${c.length}/${ps.length}</span></div>
    <div class="bar"><i style="width:${pc}%"></i></div>
    <div class="row" style="gap:6px">${miss.length?`<span class="badge b-warn">ยังไม่มา ${miss.length}</span>`:''}${nb.length?`<span class="badge b-bad">ไม่ผ่านเกณฑ์ ${nb.length}${nbc.length?` (มาแล้ว ${nbc.length})`:''}</span>`:''}${fl.length?`<span class="badge b-bad">ไม่ตรงตัว ${fl.length}</span>`:''}${!t.max&&!t.min?'<span class="badge b-warn">ยังไม่ตั้งเกณฑ์อายุ</span>':''}${ps.filter(p=>!PH[p.id]).length?`<span class="badge b-warn">ไม่มีรูปบัตร ${ps.filter(p=>!PH[p.id]).length}</span>`:''}${t.limit&&ps.length>t.limit?`<span class="badge b-bad">เกินจำนวน ${ps.length}/${t.limit}</span>`:''}</div></summary>
@@ -1017,7 +1061,7 @@ $('iTpl').onclick=async()=>{const b=$('iTpl');b.disabled=true;try{await loadJs(X
  download(`แบบฟอร์มนำเข้า-${safeName(S.comp.name||'การแข่งขัน')}.xlsx`,XLSX.write(wb,{bookType:'xlsx',type:'array'}),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
  catch(e){toast('สร้างแบบฟอร์มไม่ได้ (ต้องต่ออินเทอร์เน็ตครั้งแรก)')}finally{b.disabled=false}};
 
-function renderAll(){renderDash();renderSetup();renderReg();checkForm();renderCheck();renderReport();
+function renderAll(){renderProf();renderDash();renderSetup();renderReg();checkForm();renderCheck();renderReport();
  const n=Object.values(S.att).reduce((a,o)=>a+Object.keys(o).length,0);$('dStat').textContent=`มี ${S.teams.length} ทีม · ${S.players.length} คน · บันทึกเช็คชื่อ ${n} ครั้ง`}
 if(S._hold){S.players.push(S._hold);delete S._hold;save()}
 if(!S.comp.start){S.comp.start=today();$('cStart').value=S.comp.start;save()}
