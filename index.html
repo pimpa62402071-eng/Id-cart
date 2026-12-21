@@ -216,8 +216,9 @@ button.cam.solid{background:var(--pri);color:#fff;border:2px solid var(--pri)}bu
    <label>แสดงเลขบัตร<select id="pMask"><option value="mask">ปิดบังบางส่วน</option><option value="full">แสดงเต็ม</option><option value="none">ไม่แสดง</option></select></label>
    <label>รูปบัตร<select id="pPhoto"><option value="no">ไม่แสดง</option><option value="yes">แสดงรูปบัตรในรายงาน</option></select></label>
   </div>
-  <div class="row"><button class="pri" id="pPrint">พิมพ์ / บันทึกเป็น PDF</button><button id="pCsv">ดาวน์โหลด Excel (CSV)</button></div>
+  <div class="row"><button class="pri" id="pPdf">PDF แยกทีม</button><button id="pPrint">พิมพ์</button><button id="pCsv">ดาวน์โหลด Excel (CSV)</button></div>
  </div>
+ <div id="pdfBox" class="card noprint" style="display:none"></div>
  <div id="pOut"></div>
 </section>
 
@@ -629,7 +630,7 @@ function dailyRows(t,d){const mode=$('pMask').value;
  return S.players.filter(p=>p.teamId===t.id).map(p=>{const e=elig(p.dob,t,p.amphoe);return {p,e,at:S.att[p.id]?.[d]||'',flag:(S.flags||[]).some(f=>f.pid===p.id&&f.day===+d),cid:mode==='full'?fmtCid(p.cid):mode==='mask'?maskCid(p.cid):null}})}
 function renderDaily(d,ts,showCid,showPh){
  $('pOut').innerHTML=ts.map(t=>{const all=dailyRows(t,d),came=all.filter(r=>r.at).sort((a,b)=>a.at<b.at?-1:1),miss=all.filter(r=>!r.at),bad=came.filter(r=>!r.e.ok).length;
-  return `<div class="card team-rep"><div class="rephead"><b>${esc(S.comp.name||'รายงานผู้เข้าแข่งขัน')}</b></div>
+  return `<div class="card team-rep" data-name="${esc(t.name+(t.cat?' '+t.cat:''))}"><div class="rephead"><b>${esc(S.comp.name||'รายงานผู้เข้าแข่งขัน')}</b></div>
   <h2 style="margin-bottom:4px">ทีม ${esc(t.name)}${t.cat?' – '+esc(t.cat):''} · ${dayLabel(d)}</h2>
   <p class="mute" style="margin-top:0">เกณฑ์ ${esc(rule(t))}</p>
   <div class="row" style="margin-bottom:10px"><span class="badge b-ok">มาแสดงตน ${came.length}/${all.length} คน</span>${bad?`<span class="badge b-bad">ไม่ผ่านเกณฑ์ ${bad} คน</span>`:came.length?'<span class="badge b-ok">ผ่านเกณฑ์ทุกคนที่มา</span>':''}${miss.length?`<span class="badge b-warn">ไม่มา ${miss.length} คน</span>`:''}</div>
@@ -645,7 +646,7 @@ function renderReport(){
  if($('pDay').value!==''){const tid=$('pTeam').value;return renderDaily($('pDay').value,S.teams.filter(t=>!tid||t.id===tid),$('pMask').value!=='none',$('pPhoto').value==='yes')}const tid=$('pTeam').value,ts=S.teams.filter(t=>!tid||t.id===tid),showCid=$('pMask').value!=='none',showPh=$('pPhoto').value==='yes';
  const dh=[...Array(S.comp.days).keys()].map(d=>`<th class="c">วันที่ ${d+1}${S.comp.start?'<br><span style="font-weight:400">'+thShort(dayDate(d))+'</span>':''}</th>`).join('');
  $('pOut').innerHTML=ts.map(t=>{const rows=reportRows(t),bad=rows.filter(r=>!r.e.ok).length;
-  return `<div class="card team-rep"><div class="rephead"><b>${esc(S.comp.name||'รายงานผู้เข้าแข่งขัน')}</b></div><h2 style="margin-bottom:4px">ทีม ${esc(t.name)}${t.cat?' – '+esc(t.cat):''}</h2>
+  return `<div class="card team-rep" data-name="${esc(t.name+(t.cat?' '+t.cat:''))}"><div class="rephead"><b>${esc(S.comp.name||'รายงานผู้เข้าแข่งขัน')}</b></div><h2 style="margin-bottom:4px">ทีม ${esc(t.name)}${t.cat?' – '+esc(t.cat):''}</h2>
   <p class="mute" style="margin-top:0">เกณฑ์ ${esc(rule(t))} · ผู้เล่น ${rows.length} คน ${bad?`<span class="badge b-bad">ไม่ผ่านเกณฑ์ ${bad} คน</span>`:'<span class="badge b-ok">ผ่านเกณฑ์ทุกคน</span>'}</p>
   <div class="scroll"><table><thead><tr><th>#</th>${showPh?'<th>รูปบัตร</th>':''}<th>ชื่อ-สกุล</th>${showCid?'<th>เลขบัตร</th>':''}<th>วันเกิด</th><th>อำเภอ</th><th class="c">อายุ</th>${dh}<th class="c">รวม</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${r.i}</td>${showPh?`<td>${PH[r.p.id]?`<img class="rphoto" src="${PH[r.p.id]}" alt="">`:'-'}</td>`:''}<td>${esc(fullName(r.p))}${r.p.no?` #${esc(r.p.no)}`:''}</td>${showCid?`<td style="white-space:nowrap">${esc(r.cid)}</td>`:''}<td style="white-space:nowrap">${thDate(r.p.dob)}</td><td><span class="${r.e.dist&&!r.e.dist.ok?'badge '+r.e.dist.cls:''}">${esc(r.p.amphoe||'-')}</span></td><td class="c"><span class="badge ${r.e.age?r.e.age.cls:r.e.cls}">${r.e.a??'-'}${(r.e.age||r.e).ok?'':' ✗'}</span></td>${r.days.map((a,d)=>`<td class="c">${a?`<span class="here">มา</span><br><span class="mute">${hm(a)}</span>`:(S.flags||[]).some(f=>f.pid===r.p.id&&f.day===d)?'<span class="badge b-bad">ไม่ตรงตัว</span>':'<span class="miss">–</span>'}</td>`).join('')}<td class="c"><b>${r.n}/${S.comp.days}</b></td></tr>`).join('')||`<tr><td colspan="9" class="mute">ไม่มีรายชื่อ</td></tr>`}
@@ -654,6 +655,49 @@ function renderReport(){
 }
 $('pDay').onchange=$('pTeam').onchange=$('pMask').onchange=$('pPhoto').onchange=renderReport;
 $('pPrint').onclick=()=>window.print();
+// ---- PDF แยกทีม
+const loadJs=src=>new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`))return res();const e=document.createElement('script');e.src=src;e.onload=res;e.onerror=()=>rej(new Error('โหลดตัวสร้าง PDF ไม่สำเร็จ กรุณาต่ออินเทอร์เน็ต'));document.head.appendChild(e)});
+let pdfFiles=[];
+const safeName=x=>String(x).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+async function teamPdf(el,landscape){
+ let cuts=[];const st=[...el.querySelectorAll('table.stack')];st.forEach(t=>t.classList.remove('stack'));
+ const cv=await html2canvas(el,{scale:2,windowWidth:landscape?1400:1000,backgroundColor:'#ffffff',useCORS:true,
+  onclone:(doc,c)=>{c.style.border='0';c.style.margin='0';c.style.padding='8px';c.style.width=(landscape?1360:960)+'px';
+   const h=c.querySelector('.rephead');if(h)h.style.display='block';c.querySelectorAll('.scroll').forEach(x=>x.style.overflow='visible');
+   const top=c.getBoundingClientRect().top;cuts=[...c.querySelectorAll('tr')].map(r=>(r.getBoundingClientRect().bottom-top)*2)}}).finally(()=>st.forEach(t=>t.classList.add('stack')));
+ const {jsPDF}=window.jspdf,pdf=new jsPDF({orientation:landscape?'l':'p',unit:'mm',format:'a4'});
+ const PW=pdf.internal.pageSize.getWidth(),PH_=pdf.internal.pageSize.getHeight(),M=10,W=PW-2*M,k=W/cv.width,maxH=(PH_-2*M)/k;
+ let y=0,page=0;
+ while(y<cv.height-2){
+  let end=Math.min(cv.height,y+maxH);
+  if(end<cv.height){const ok=cuts.filter(c=>c>y+maxH*.3&&c<=end);if(ok.length)end=ok[ok.length-1]}
+  const part=document.createElement('canvas');part.width=cv.width;part.height=Math.ceil(end-y);part.getContext('2d').drawImage(cv,0,y,cv.width,part.height,0,0,cv.width,part.height);
+  if(page++)pdf.addPage();pdf.addImage(part.toDataURL('image/jpeg',.92),'JPEG',M,M,W,part.height*k);
+  pdf.setFontSize(9);pdf.setTextColor(120);pdf.text(`${page}`,PW-M,PH_-4,{align:'right'});y=end;
+ }
+ return pdf.output('blob');
+}
+$('pPdf').onclick=async()=>{
+ const box=$('pdfBox'),cards=[...document.querySelectorAll('#pOut .team-rep')];if(!cards.length)return toast('ยังไม่มีทีมในรายงาน');
+ const btn=$('pPdf');btn.disabled=true;box.style.display='';box.innerHTML='<b>กำลังสร้าง PDF…</b>';
+ try{
+  await loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');await loadJs('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+  const d=$('pDay').value,tag=d===''?`สรุป ${S.comp.days} วัน`:`วันที่ ${+d+1}`;pdfFiles=[];
+  for(const [i,el] of cards.entries()){box.innerHTML=`<b>กำลังสร้าง PDF… ${i+1}/${cards.length}</b> <span class="mute">${esc(el.dataset.name)}</span>`;
+   const blob=await teamPdf(el,d===''&&S.comp.days>3);pdfFiles.push(new File([blob],safeName(`${el.dataset.name} - ${tag}`)+'.pdf',{type:'application/pdf'}))}
+  const share=navigator.canShare&&navigator.canShare({files:pdfFiles});
+  box.innerHTML=`<h3>PDF พร้อมแล้ว ${pdfFiles.length} ไฟล์ (ทีมละ 1 ไฟล์)</h3>
+   ${share?'<div class="row" style="margin-bottom:10px"><button class="pri" data-a="shareall">แชร์ / บันทึกทั้งหมด</button></div>':''}
+   ${pdfFiles.map((f,i)=>`<div class="team"><div><b style="font-size:15px">${esc(f.name)}</b><div class="mute">${Math.max(1,Math.round(f.size/1024))} KB</div></div><div class="row">${share?`<button class="sm" data-a="share" data-i="${i}">แชร์</button>`:''}<button class="sm pri" data-a="dl" data-i="${i}">ดาวน์โหลด</button></div></div>`).join('')}
+   <p class="mute">บน iPhone กด "แชร์" แล้วเลือก "บันทึกไปยังไฟล์" หรือส่งทาง LINE ได้</p>`;
+ }catch(e){box.innerHTML=`<div class="msg bad">${esc(e.message||'สร้าง PDF ไม่สำเร็จ')}</div>`}
+ btn.disabled=false;
+};
+$('pdfBox').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+ try{if(b.dataset.a==='dl'){const f=pdfFiles[b.dataset.i];download(f.name,f,'application/pdf')}
+  else await navigator.share({files:b.dataset.a==='shareall'?pdfFiles:[pdfFiles[b.dataset.i]],title:'รายงานผู้เข้าแข่งขัน'})}
+ catch(err){if(err.name!=='AbortError')toast('แชร์ไม่สำเร็จ ลองกด "ดาวน์โหลด" แทน')}};
+$('pDay').addEventListener('change',()=>{$('pdfBox').style.display='none'});$('pTeam').addEventListener('change',()=>{$('pdfBox').style.display='none'});
 function download(name,data,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 $('pCsv').onclick=()=>{const tid=$('pTeam').value,q=v=>`"${String(v??'').replace(/"/g,'""')}"`,d=$('pDay').value;
  if(d!==''){const L=[['ทีม','รุ่น','วัน','ชื่อ-สกุล','เบอร์เสื้อ','เลขบัตร','สถานะ','เวลามา','วันเกิด','อายุ (ปี)','เกณฑ์อายุ','อำเภอ','จังหวัด','เกณฑ์อำเภอ','ผล','หมายเหตุ'].map(q).join(',')];
