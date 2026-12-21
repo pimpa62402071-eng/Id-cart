@@ -76,13 +76,22 @@ td.c,th.c{text-align:center}
 button.cam{width:100%;border:2px dashed #9db6ea;font:700 17px Sarabun,sans-serif}
 button.cam.solid{background:var(--pri);color:#fff;border:2px solid var(--pri)}button.cam.solid small{color:#dbe6ff}
 .cam.alt{background:#fff}
-#scan>div{background:#0d1117;color:#fff;max-width:720px;padding:10px}
-.vwrap{position:relative;overflow:hidden;border-radius:10px;background:#000}
-.vwrap video{width:100%;display:block}
-.frame{position:absolute;border:3px solid #fff;border-radius:14px;box-shadow:0 0 0 9999px #000a;transition:border-color .2s}
-.frame.hit{border-color:#3ddc84}
-.frame i{position:absolute;right:3%;bottom:12%;width:24%;height:48%;border-radius:12px;border:2px dashed #fff8;border-radius:50%}
-#sTxt{margin:10px 4px;font-weight:600;min-height:3em}
+#scan{display:none;position:fixed;inset:0;z-index:20;background:#000;color:#fff;flex-direction:column}
+#scan.on{display:flex}
+.shead{display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;background:#000;z-index:2}
+.shead button{background:none;border:0;color:#fff;font-size:28px;line-height:1;width:48px;height:48px;padding:0}
+.shead b{font:600 18px Prompt,Sarabun,sans-serif}
+.vwrap{position:relative;flex:1;overflow:hidden;background:#000}
+.vwrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.frame{position:absolute;border:2px solid #fff;border-radius:16px;box-shadow:0 0 0 9999px #000000b3;transition:border-color .2s}
+.frame.hit{border-color:#3ddc84;border-width:3px}
+.frame .ga{position:absolute;left:4%;top:6%;width:13%;aspect-ratio:1;border:2px solid #fff;border-radius:50%}
+.frame .ph{position:absolute;right:5%;bottom:9%;width:23%;height:47%;border:2px solid #fff;border-radius:8px}
+.sfoot{background:#000;text-align:center;padding:10px 16px calc(14px + env(safe-area-inset-bottom));z-index:2}
+#sTxt{margin:0 0 12px;font-weight:600;min-height:3em;display:flex;align-items:center;justify-content:center}
+.shutter{width:76px;height:76px;border-radius:50%;background:#fff;border:5px solid #000;outline:3px solid #fff;padding:0;margin:4px auto 12px;display:block}
+.shutter:active{transform:scale(.94)}.shutter:disabled{opacity:.5}
+.snote{font-size:12px;color:#ffffffa6;margin:0;line-height:1.4}
 .rphoto{width:96px;border-radius:6px;display:block}
 @media(max-width:600px){table{font-size:13px}
  .stack thead{display:none}.stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -242,11 +251,15 @@ button.cam.solid{background:var(--pri);color:#fff;border:2px solid var(--pri)}bu
 </main>
 
 <div class="dlg" id="dlg"><div><p id="dlgTxt" style="margin-top:0"></p><div class="row" style="justify-content:flex-end"><button id="dlgNo">ยกเลิก</button><button class="pri" id="dlgYes">ตกลง</button></div></div></div>
-<div class="dlg" id="scan"><div>
- <div class="vwrap"><video id="sv" playsinline muted></video><div class="frame" id="sf"><i></i></div></div>
- <p id="sTxt">วางบัตรประชาชนให้พอดีกรอบ (รูปหน้าอยู่ด้านขวา)</p>
- <div class="row"><button class="pri" id="sShot">ถ่ายเลย</button><button id="sClose">ปิดกล้อง</button></div>
-</div></div>
+<div id="scan" role="dialog" aria-label="ถ่ายรูปหน้าบัตรประชาชน">
+ <div class="shead"><button id="sClose" aria-label="ย้อนกลับ">&#8592;</button><b>ถ่ายรูปหน้าบัตรประชาชน</b></div>
+ <div class="vwrap" id="svw"><video id="sv" playsinline muted autoplay></video><div class="frame" id="sf"><i class="ga"></i><i class="ph"></i></div></div>
+ <div class="sfoot">
+  <p id="sTxt">วางบัตรให้พอดีกรอบ แล้วกดปุ่มเพื่อถ่ายรูป</p>
+  <button class="shutter" id="sShot" aria-label="ถ่ายรูป"></button>
+  <p class="snote">ข้อมูลบนบัตรใช้เพื่อตรวจสอบสิทธิ์ผู้เข้าแข่งขันเท่านั้น<br>วางบัตรบนพื้นเรียบ ให้ตราครุฑอยู่ซ้ายบน รูปหน้าอยู่ขวาล่าง</p>
+ </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script src="firebase-config.js"></script>
@@ -486,10 +499,12 @@ async function readFile(file,thai,set){
 }
 // ---- กล้องสด
 let stream=null,scanOn=false;
-function placeFrame(){const v=$('sv'),vw=v.clientWidth,vh=v.clientHeight;let fw=vw*.92,fh=fw/1.585;if(fh>vh*.92){fh=vh*.92;fw=fh*1.585}
- Object.assign($('sf').style,{left:(vw-fw)/2+'px',top:(vh-fh)/2+'px',width:fw+'px',height:fh+'px'})}
-function grab(){const v=$('sv'),f=$('sf'),k=v.videoWidth/v.clientWidth;return crop(v,f.offsetLeft*k,f.offsetTop*k,f.offsetWidth*k,f.offsetHeight*k)}
-function closeScanner(){scanOn=false;stream?.getTracks().forEach(t=>t.stop());stream=null;$('scan').classList.remove('on');$('sf').classList.remove('hit')}
+function placeFrame(){const w=$('svw'),W=w.clientWidth,H=w.clientHeight;let fw=Math.min(W*.88,560),fh=fw/1.585;if(fh>H*.8){fh=H*.8;fw=fh*1.585}
+ Object.assign($('sf').style,{left:(W-fw)/2+'px',top:Math.max(8,(H-fh)/2-H*.06)+'px',width:fw+'px',height:fh+'px'})}
+function grab(){const v=$('sv'),w=$('svw'),f=$('sf'),W=w.clientWidth,H=w.clientHeight,vw=v.videoWidth,vh=v.videoHeight;
+ const k=Math.max(W/vw,H/vh),ox=(W-vw*k)/2,oy=(H-vh*k)/2; // object-fit:cover
+ return crop(v,(f.offsetLeft-ox)/k,(f.offsetTop-oy)/k,f.offsetWidth/k,f.offsetHeight/k)}
+function closeScanner(){scanOn=false;$('sShot').disabled=false;stream?.getTracks().forEach(t=>t.stop());stream=null;$('scan').classList.remove('on');$('sf').classList.remove('hit')}
 $('sClose').onclick=closeScanner;addEventListener('resize',()=>scanOn&&placeFrame());
 async function liveScan(thai,done,fallback){
  if(!navigator.mediaDevices?.getUserMedia){toast('อุปกรณ์นี้เปิดกล้องสดไม่ได้ ใช้ปุ่ม "ถ่ายรูป / เลือกรูปบัตร" แทน');fallback.click();return}
@@ -497,18 +512,19 @@ async function liveScan(thai,done,fallback){
  catch(e){toast('เปิดกล้องไม่ได้ (ยังไม่อนุญาตกล้อง หรือไม่ได้เปิดผ่าน https) ใช้การถ่ายรูปแทน');fallback.click();return}
  const v=$('sv');v.srcObject=stream;$('scan').classList.add('on');scanOn=true;await v.play().catch(()=>{});
  await new Promise(r=>v.videoWidth?r():v.onloadedmetadata=r);placeFrame();
- const set=(p,t)=>$('sTxt').textContent=t;let force=false;$('sShot').onclick=()=>force=true;
+ const set=(p,t)=>$('sTxt').textContent=t;let shot=null;$('sShot').disabled=false;$('sShot').onclick=()=>{if(!shot){shot=grab();$('sShot').disabled=true;$('sf').classList.add('hit');set(0,'ถ่ายแล้ว กำลังอ่านข้อมูล…')}};
  try{await getW(thai,set)}catch(e){set(0,e.message);return}
- set(0,'วางบัตรให้พอดีกรอบ ถือนิ่ง ๆ ระบบจะอ่านอัตโนมัติ');let tries=0;
+ if(!shot)set(0,'วางบัตรให้พอดีกรอบ แล้วกดปุ่มเพื่อถ่ายรูป (ถ้าอ่านเลขบัตรได้ ระบบจะถ่ายให้เอง)');let tries=0;
  while(scanOn){
   await sleep(250);if(!scanOn)break;
-  const card=grab();let cid='';
-  if(!force){try{cid=await quickCid(card)}catch(e){}}
+  let card=shot||grab(),cid='';
+  if(!shot){try{cid=await quickCid(card)}catch(e){}}
   if(!scanOn)break;
-  if(cid||force){$('sf').classList.add('hit');set(0,cid?'พบเลขบัตร '+fmtCid(cid)+' กำลังอ่านข้อมูล…':'กำลังอ่านข้อมูล…');
+  if(shot&&!cid)card=shot;
+  if(cid||shot){$('sf').classList.add('hit');set(0,cid?'พบเลขบัตร '+fmtCid(cid)+' กำลังอ่านข้อมูล…':'กำลังอ่านข้อมูล…');
    const p=await readCard(card,set,true);if(cid&&!cidValid(p.cid))p.cid=cid;
    const photo=jpeg(card);closeScanner();done({p,photo});return}
-  if(++tries%4===0)set(0,'ยังอ่านเลขบัตรไม่ได้: ขยับให้บัตรเต็มกรอบ ไม่เอียง ไม่มีแสงสะท้อน หรือกด "ถ่ายเลย"');
+  if(!shot&&++tries%4===0)set(0,'ยังอ่านเลขบัตรไม่ได้: ให้บัตรเต็มกรอบ ไม่เอียง ไม่มีแสงสะท้อน หรือกดปุ่มเพื่อถ่ายรูป');
  }
 }
 function progress(prefix){const wrap=$(prefix+'ProgWrap');wrap.style.display='';return (p,t)=>{$(prefix+'Prog').style.width=Math.round(p*100)+'%';$(prefix+'ProgTxt').textContent=t;if(p>=1)setTimeout(()=>wrap.style.display='none',1200)}}
