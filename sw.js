@@ -1,6 +1,6 @@
 // แคชตัวแอปและตัวอ่านบัตร เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต (หลังเปิดครั้งแรกแล้ว)
-const CACHE = 'idcheck-v6';
-const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+const CACHE = 'idcheck-v7';
+const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './firebase-config.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting()));
 });
@@ -11,7 +11,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  const isCdn = /cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(url.host);
+  const isCdn = /cdn\.jsdelivr\.net|www\.gstatic\.com|fonts\.(googleapis|gstatic)\.com/.test(url.host);
   if (isCdn) {
     // ไฟล์จาก CDN มีเลขเวอร์ชันตายตัว: ใช้แคชก่อน
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {

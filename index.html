@@ -105,14 +105,14 @@ button.cam.solid{background:var(--pri);color:#fff;border:2px solid var(--pri)}bu
 <body>
 <header>
  <button id="install">ติดตั้งแอป</button>
- <h1>ระบบเช็คผู้เข้าแข่งขัน</h1>
+ <h1>ระบบเช็คผู้เข้าแข่งขัน <span id="olPill" class="badge" style="vertical-align:middle;font:600 13px Sarabun,sans-serif;background:#ffffff26;color:#fff">เครื่องเดียว</span></h1>
  <p id="compTitle">สแกนบัตรประชาชน ตรวจอายุ และเช็คชื่อรายวัน</p>
  <nav id="nav">
   <button data-t="t-setup" class="on">ทีม / ตั้งค่า</button>
   <button data-t="t-reg">เพิ่มผู้เข้าแข่งขัน</button>
   <button data-t="t-check">เช็คชื่อรายวัน</button>
   <button data-t="t-report">รายงาน</button>
-  <button data-t="t-data">สำรองข้อมูล</button>
+  <button data-t="t-data">ออนไลน์ / สำรองข้อมูล</button>
  </nav>
 </header>
 <main>
@@ -225,8 +225,12 @@ button.cam.solid{background:var(--pri);color:#fff;border:2px solid var(--pri)}bu
 <!-- ข้อมูล -->
 <section id="t-data">
  <div class="card">
+  <h2>ใช้หลายเครื่องพร้อมกัน (ออนไลน์)</h2>
+  <div id="olBox"></div>
+ </div>
+ <div class="card">
   <h2>สำรองและกู้คืนข้อมูล</h2>
-  <p>ข้อมูลทั้งหมดเก็บไว้ในเครื่องนี้เท่านั้น (ไม่ได้ส่งขึ้นอินเทอร์เน็ต) ควรสำรองไฟล์ทุกวันหลังเช็คชื่อ และใช้ไฟล์นี้ย้ายข้อมูลไปเครื่องอื่น</p>
+  <p>ควรดาวน์โหลดไฟล์สำรองทุกวันหลังเช็คชื่อ ใช้กู้คืนหรือย้ายข้อมูลได้ (ถ้าไม่ได้ใช้ออนไลน์ ข้อมูลจะอยู่ในเครื่องนี้เท่านั้น)</p>
   <div class="row">
    <button class="pri" id="dExport">ดาวน์โหลดไฟล์สำรอง</button>
    <label class="cam" style="padding:10px 14px;font-size:15px;margin:0">นำเข้าไฟล์สำรอง<input type="file" id="dImport" accept=".json,application/json"></label>
@@ -245,6 +249,7 @@ button.cam.solid{background:var(--pri);color:#fff;border:2px solid var(--pri)}bu
 </div></div>
 <div class="toast" id="toast"></div>
 
+<script src="firebase-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 
 <!-- ตัวอ่านข้อมูลบัตร (แยกไว้ให้ทดสอบได้) -->
@@ -332,7 +337,8 @@ const KEY='idcheck-v1';
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S)S={comp:{name:'',start:'',days:5,ref:''},teams:[],players:[],att:{}};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('บันทึกไม่สำเร็จ: พื้นที่เก็บข้อมูลเต็ม')}};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('บันทึกไม่สำเร็จ: พื้นที่เก็บข้อมูลเต็ม')}};
+const save=()=>{saveLocal();syncPush()};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const parseD=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
@@ -348,8 +354,8 @@ const team=id=>S.teams.find(t=>t.id===id);
 const PH={};let db=null;
 const idb=()=>db||(db=new Promise((res,rej)=>{const r=indexedDB.open('idcheck-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 async function tx(mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('p',mode),st=t.objectStore('p'),q=fn(st);t.oncomplete=()=>res(q?.result);t.onerror=()=>rej(t.error)})}
-async function phPut(id,url){PH[id]=url;try{await tx('readwrite',st=>st.put(url,id))}catch(e){toast('บันทึกรูปไม่สำเร็จ')}}
-async function phDel(id){delete PH[id];try{await tx('readwrite',st=>st.delete(id))}catch(e){}}
+async function phPut(id,url){PH[id]=url;fbPhoto(id,url);try{await tx('readwrite',st=>st.put(url,id))}catch(e){toast('บันทึกรูปไม่สำเร็จ')}}
+async function phDel(id){delete PH[id];fbPhoto(id,null);try{await tx('readwrite',st=>st.delete(id))}catch(e){}}
 async function phLoad(){try{const d=await idb();await new Promise(res=>{const c=d.transaction('p').objectStore('p').openCursor();c.onsuccess=()=>{const k=c.result;if(k){PH[k.key]=k.value;k.continue()}else res()};c.onerror=res})}catch(e){}}
 function photoUrl(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL('image/jpeg',.75))};im.onerror=rej;im.src=URL.createObjectURL(file)})}
 let curPhoto=null;
@@ -711,14 +717,113 @@ $('pCsv').onclick=()=>{const tid=$('pTeam').value,q=v=>`"${String(v??'').replace
 
 // ---- ข้อมูล
 $('dExport').onclick=()=>download(`สำรอง-${S.comp.name||'การแข่งขัน'}-${today()}.json`,JSON.stringify({...S,photos:PH}),'application/json');
-$('dImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';try{const d=JSON.parse(await f.text());if(!d.teams||!d.players)throw 0;if(await ask('แทนที่ข้อมูลในเครื่องนี้ด้วยไฟล์สำรอง?')){const ph=d.photos||{};delete d.photos;S=d;save();try{await tx('readwrite',st=>st.clear())}catch(x){}for(const [k,v] of Object.entries(ph))await phPut(k,v);location.reload()}}catch(x){toast('ไฟล์ไม่ถูกต้อง')}};
-$('dReset').onclick=async()=>{if(await ask('ลบข้อมูลทั้งหมด (ทีม รายชื่อ การเช็คชื่อ)? แนะนำให้ดาวน์โหลดไฟล์สำรองก่อน')){localStorage.removeItem(KEY);try{await tx('readwrite',st=>st.clear())}catch(x){}location.reload()}};
+$('dImport').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';try{const d=JSON.parse(await f.text());if(!d.teams||!d.players)throw 0;if(await ask(fb?.user?'แทนที่ข้อมูลออนไลน์ของรายการนี้ (ทุกเครื่อง) ด้วยไฟล์สำรอง?':'แทนที่ข้อมูลในเครื่องนี้ด้วยไฟล์สำรอง?')){const ph=d.photos||{};delete d.photos;S=d;save();try{await tx('readwrite',st=>st.clear())}catch(x){}for(const [k,v] of Object.entries(ph))await phPut(k,v);location.reload()}}catch(x){toast('ไฟล์ไม่ถูกต้อง')}};
+$('dReset').onclick=async()=>{if(await ask(fb?.user?'ลบข้อมูลทั้งหมดของรายการนี้ ทุกเครื่องที่ออนไลน์จะถูกลบด้วย! แนะนำให้ดาวน์โหลดไฟล์สำรองก่อน':'ลบข้อมูลทั้งหมด (ทีม รายชื่อ การเช็คชื่อ)? แนะนำให้ดาวน์โหลดไฟล์สำรองก่อน')){if(fb?.user){const keep=S.comp;S={comp:{...keep},teams:[],players:[],att:{},flags:[]};save();Object.keys(PH).forEach(k=>fbPhoto(k,null));await sleep(800)}localStorage.removeItem(KEY);try{await tx('readwrite',st=>st.clear())}catch(x){}location.reload()}};
 
+// ---- ออนไลน์: ใช้หลายเครื่องพร้อมกัน (Firebase)
+const FBU='https://www.gstatic.com/firebasejs/10.12.2/',CFGKEY='idcheck-fbcfg',EVKEY='idcheck-event',SYNCKEY='idcheck-synced';
+let fb=null,SH=null,applying=false,olMsg='';
+const J=x=>JSON.stringify(x),cl=x=>JSON.parse(J(x));
+const fbCfg=()=>{try{return window.FIREBASE_CONFIG||JSON.parse(localStorage.getItem(CFGKEY)||'null')}catch(e){return null}};
+const evId=()=>(localStorage.getItem(EVKEY)||'main').replace(/[^\w-]/g,'')||'main';
+function flat(){const teams={},players={},att={},flags={};
+ S.teams.forEach(t=>teams[t.id]=t);[...S.players,...(S._hold?[S._hold]:[])].forEach(p=>players[p.id]=p);
+ for(const [pid,o] of Object.entries(S.att||{}))for(const [d,at] of Object.entries(o||{}))if(at)att[pid+'_'+d]={pid,day:+d,at};
+ (S.flags||[]).forEach(f=>flags[f.pid+'_'+f.day+'_'+String(f.at).replace(/\D/g,'')]=f);
+ return {comp:S.comp,teams,players,att,flags}}
+const COLS=['teams','players','att','flags'];
+const cref=(...p)=>fb.fs.doc(fb.db,'events',fb.ev,...p);
+function netErr(e){console.warn(e);olMsg=e?.code==='permission-denied'?'ไม่มีสิทธิ์เข้าถึงข้อมูล (ตรวจ Security Rules หรือบัญชีผู้ใช้)':'การเชื่อมต่อมีปัญหา: '+(e?.message||e);renderOnline()}
+function syncPush(){
+ if(!fb?.user||!SH||applying)return;const F=flat();let b=fb.fs.writeBatch(fb.db),n=0;
+ const go=()=>{b.commit().catch(netErr);b=fb.fs.writeBatch(fb.db);n=0},put=(r,v)=>{b.set(r,cl(v));if(++n>=400)go()},del=r=>{b.delete(r);if(++n>=400)go()};
+ if(J(F.comp)!==J(SH.comp)){put(fb.fs.doc(fb.db,'events',fb.ev),{comp:F.comp});SH.comp=cl(F.comp)}
+ for(const c of COLS){
+  for(const [id,v] of Object.entries(F[c]))if(J(v)!==J(SH[c][id])){put(cref(c,id),v);SH[c][id]=cl(v)}
+  for(const id of Object.keys(SH[c]))if(!(id in F[c])){del(cref(c,id));delete SH[c][id]}
+ }
+ if(n)go();
+}
+function fbPhoto(id,url){if(!fb?.user||!SH)return;(url?fb.fs.setDoc(cref('photos',id),{d:url}):fb.fs.deleteDoc(cref('photos',id))).catch(netErr)}
+let rT=0;const renderSoon=()=>{clearTimeout(rT);rT=setTimeout(renderAll,120)};
+function applyRemote(){
+ applying=true;
+ if(SH.comp)S.comp={...S.comp,...SH.comp};
+ for(const [id,k] of Object.entries(cF))if(document.activeElement!==$(id))$(id).value=S.comp[k]??'';
+ const by=(a,b)=>(a>b)-(a<b);
+ S.teams=Object.values(SH.teams).map(cl).sort((a,b)=>by(a.id,b.id));
+ S.players=Object.values(SH.players).map(cl).filter(p=>p.id!==S._hold?.id).sort((a,b)=>by(a.added||a.id,b.added||b.id));
+ S.att={};for(const a of Object.values(SH.att)){(S.att[a.pid]=S.att[a.pid]||{})[a.day]=a.at}
+ S.flags=Object.values(SH.flags).map(cl);
+ saveLocal();applying=false;renderSoon();
+}
+async function firstSync(){
+ const remoteEmpty=!SH.comp&&!Object.keys(SH.teams).length&&!Object.keys(SH.players).length,localHas=S.teams.length||S.players.length;
+ const key=fb.cfg.projectId+'/'+fb.ev;
+ if(remoteEmpty&&localHas){
+  if(await ask(`ข้อมูลออนไลน์ของรายการ "${fb.ev}" ยังว่างอยู่ ส่งข้อมูลในเครื่องนี้ (${S.teams.length} ทีม, ${S.players.length} คน) ขึ้นออนไลน์ให้ทุกเครื่องใช้หรือไม่?`)){
+   localStorage.setItem(SYNCKEY,key);syncPush();for(const [k,v] of Object.entries(PH))if(S.players.some(p=>p.id===k))fbPhoto(k,v);toast('ส่งข้อมูลขึ้นออนไลน์แล้ว');renderOnline();return}
+  return fbLogout('ยังไม่ได้ส่งข้อมูลขึ้นออนไลน์ ใช้แบบเครื่องเดียวต่อ')}
+ if(!remoteEmpty&&localHas&&localStorage.getItem(SYNCKEY)!==key){
+  if(!await ask(`จะใช้ข้อมูลออนไลน์ของรายการ "${fb.ev}" แทนข้อมูลในเครื่องนี้ (${S.teams.length} ทีม, ${S.players.length} คน) ถ้าข้อมูลในเครื่องสำคัญ ให้กด "ยกเลิก" แล้วดาวน์โหลดไฟล์สำรองก่อน`))return fbLogout('ยกเลิกการเชื่อมต่อ ข้อมูลในเครื่องยังอยู่ครบ')}
+ localStorage.setItem(SYNCKEY,key);applyRemote();renderOnline();
+}
+function listen(){
+ const {collection,onSnapshot}=fb.fs;SH={comp:null,teams:{},players:{},att:{},flags:{}};
+ const pend=new Set(['comp',...COLS,'photos']);let first=true;
+ const loaded=c=>{pend.delete(c);if(pend.size)return;if(first){first=false;firstSync()}else if(localStorage.getItem(SYNCKEY))applyRemote()};
+ const meta=m=>{fb.cache=m.fromCache;renderPill()};
+ fb.unsubs=[onSnapshot(fb.fs.doc(fb.db,'events',fb.ev),{includeMetadataChanges:true},s=>{meta(s.metadata);SH.comp=s.data()?.comp||null;loaded('comp')},netErr)];
+ for(const c of COLS)fb.unsubs.push(onSnapshot(collection(fb.db,'events',fb.ev,c),q=>{q.docChanges().forEach(ch=>{if(ch.type==='removed')delete SH[c][ch.doc.id];else SH[c][ch.doc.id]=ch.doc.data()});loaded(c)},netErr));
+ fb.unsubs.push(onSnapshot(collection(fb.db,'events',fb.ev,'photos'),q=>{q.docChanges().forEach(ch=>{if(ch.type==='removed')delete PH[ch.doc.id];else PH[ch.doc.id]=ch.doc.data().d});loaded('photos')},netErr));
+}
+async function fbInit(){
+ const cfg=fbCfg();if(!cfg||fb)return renderOnline();
+ try{
+  const [A,AU,FS]=await Promise.all(['app','auth','firestore'].map(m=>import(FBU+'firebase-'+m+'.js')));
+  const app=A.initializeApp(cfg);let db;
+  try{db=FS.initializeFirestore(app,{localCache:FS.persistentLocalCache({tabManager:FS.persistentMultipleTabManager()})})}catch(e){db=FS.getFirestore(app)}
+  const auth=AU.getAuth(app);
+  if(cfg.emulatorHost){FS.connectFirestoreEmulator(db,cfg.emulatorHost,8080);AU.connectAuthEmulator(auth,`http://${cfg.emulatorHost}:9099`,{disableWarnings:true})}
+  fb={cfg,db,auth,fs:FS,au:AU,ev:evId(),user:null,unsubs:[]};
+  AU.onAuthStateChanged(auth,u=>{fb.user=u;fb.unsubs.forEach(f=>f());fb.unsubs=[];SH=null;if(u){fb.ev=evId();olMsg='';listen()}renderOnline()});
+ }catch(e){olMsg='โหลดระบบออนไลน์ไม่สำเร็จ (ต้องต่ออินเทอร์เน็ตครั้งแรก) หรือค่าตั้งค่าไม่ถูกต้อง';console.warn(e);renderOnline()}
+}
+async function fbLogout(msg){if(fb?.user){fb.unsubs.forEach(f=>f());fb.unsubs=[];SH=null;await fb.au.signOut(fb.auth)}localStorage.removeItem(SYNCKEY);if(msg)toast(msg);renderOnline()}
+function renderPill(){const e=$('olPill');if(!e)return;
+ e.textContent=!fb?.user?'เครื่องเดียว':!navigator.onLine||fb.cache?'ออฟไลน์ · รอซิงก์':'ออนไลน์';
+ e.style.background=!fb?.user?'#ffffff26':!navigator.onLine||fb.cache?'#a05a00':'#127a3c'}
+addEventListener('online',renderPill);addEventListener('offline',renderPill);
+function renderOnline(){
+ renderPill();const box=$('olBox'),cfg=fbCfg(),m=olMsg?`<div class="msg bad">${esc(olMsg)}</div>`:'';
+ if(!cfg){box.innerHTML=`<p>ตอนนี้ใช้แบบ <b>เครื่องเดียว</b> ถ้าต้องการให้หลายเครื่องเห็นข้อมูลชุดเดียวกัน ต้องตั้งค่า Firebase ก่อน (ทำครั้งเดียว)</p>${m}
+  <details><summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">วางค่าตั้งค่า Firebase (firebaseConfig)</summary>
+  <label>วางค่า firebaseConfig ทั้งก้อน<textarea id="olCfg" rows="7" style="width:100%;font:14px monospace;padding:10px;border:1px solid var(--line);border-radius:10px" placeholder='{ apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }'></textarea></label>
+  <button class="pri" id="olCfgSave">บันทึกค่าตั้งค่า</button></details>`;
+  $('olCfgSave').onclick=()=>{let t=$('olCfg').value.trim().replace(/^[^{]*/,'').replace(/[^}]*$/,'');
+   try{const o=JSON.parse(t.replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/,'}'));if(!o.apiKey||!o.projectId)throw 0;localStorage.setItem(CFGKEY,JSON.stringify(o));olMsg='';fbInit()}catch(e){toast('ค่าตั้งค่าไม่ถูกต้อง ต้องมี apiKey และ projectId')}};
+  return}
+ if(!fb){box.innerHTML=`<p class="mute">กำลังโหลดระบบออนไลน์…</p>${m}`;return}
+ if(!fb.user){box.innerHTML=`<p>เข้าสู่ระบบด้วยบัญชีเจ้าหน้าที่ แล้วทุกเครื่องที่เข้ารายการเดียวกันจะเห็นข้อมูลชุดเดียวกันทันที</p>${m}
+  <div class="grid"><label>อีเมล<input id="olEmail" type="email" autocomplete="username"></label><label>รหัสผ่าน<input id="olPass" type="password" autocomplete="current-password"></label>
+  <label>รหัสรายการแข่งขัน<input id="olEv" value="${esc(evId())}" placeholder="main"></label></div>
+  <div class="row"><button class="pri" id="olLogin">เข้าสู่ระบบ</button>${window.FIREBASE_CONFIG?'':'<button id="olCfgDel" class="sm">ล้างค่าตั้งค่า Firebase</button>'}</div>
+  <p class="mute">ทุกเครื่องต้องใช้ "รหัสรายการแข่งขัน" เดียวกัน (เช่น main) ใช้รหัสใหม่เมื่อเริ่มรายการแข่งขันใหม่</p>`;
+  $('olLogin').onclick=async()=>{const b=$('olLogin');b.disabled=true;localStorage.setItem(EVKEY,$('olEv').value.trim()||'main');
+   try{await fb.au.signInWithEmailAndPassword(fb.auth,$('olEmail').value.trim(),$('olPass').value)}
+   catch(e){olMsg=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(e.code)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':/network/.test(e.code)?'ไม่มีอินเทอร์เน็ต':'เข้าสู่ระบบไม่สำเร็จ: '+e.code;renderOnline()}b.disabled=false};
+  $('olCfgDel')&&($('olCfgDel').onclick=()=>{localStorage.removeItem(CFGKEY);location.reload()});
+  return}
+ box.innerHTML=`<div class="msg ok">ออนไลน์: ${esc(fb.user.email)} · รายการ "${esc(fb.ev)}"</div>${m}
+  <p>ทุกการเพิ่มรายชื่อ เช็คชื่อ และแก้ไข จะซิงก์ไปทุกเครื่องที่เข้ารายการนี้อัตโนมัติ ถ้าเน็ตหลุดยังใช้งานต่อได้ แล้วจะซิงก์เมื่อเน็ตกลับมา</p>
+  <button id="olOut">ออกจากระบบ (ใช้แบบเครื่องเดียว)</button>`;
+ $('olOut').onclick=async()=>{if(await ask('ออกจากระบบ? ข้อมูลล่าสุดยังอยู่ในเครื่องนี้ แต่จะไม่ซิงก์กับเครื่องอื่นจนกว่าจะเข้าสู่ระบบใหม่'))fbLogout('ออกจากระบบแล้ว')};
+}
 function renderAll(){renderSetup();renderReg();checkForm();renderCheck();renderReport();
  const n=Object.values(S.att).reduce((a,o)=>a+Object.keys(o).length,0);$('dStat').textContent=`มี ${S.teams.length} ทีม · ${S.players.length} คน · บันทึกเช็คชื่อ ${n} ครั้ง`}
 if(S._hold){S.players.push(S._hold);delete S._hold;save()}
 if(!S.comp.start){S.comp.start=today();$('cStart').value=S.comp.start;save()}
-phLoad().then(renderAll);renderAll();
+phLoad().then(renderAll);renderAll();renderOnline();fbInit();
 // ---- ติดตั้งเป็นแอป
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 navigator.storage?.persist?.().catch(()=>{});
