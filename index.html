@@ -1019,13 +1019,14 @@ function renderOnline(){
   return}
  if(!fb){box.innerHTML=`<p class="mute">กำลังโหลดระบบออนไลน์…</p>${m}`;return}
  if(!fb.user){box.innerHTML=`<p>เข้าสู่ระบบด้วยบัญชีเจ้าหน้าที่ แล้วทุกเครื่องที่เข้ารายการเดียวกันจะเห็นข้อมูลชุดเดียวกันทันที</p>${m}
-  <div class="grid"><label>อีเมล<input id="olEmail" type="email" autocomplete="username"></label><label>รหัสผ่าน<input id="olPass" type="password" autocomplete="current-password"></label>
+  <div class="grid"><label>อีเมล<input id="olEmail" type="email" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></label><label>รหัสผ่าน<input id="olPass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><span class="mute" style="display:flex;align-items:center;gap:6px;font-weight:400;margin-top:6px"><input type="checkbox" id="olShow" style="width:20px;height:20px;min-height:0"> แสดงรหัสผ่าน</span></label>
   <label>รหัสรายการแข่งขัน<input id="olEv" value="${esc(evId())}" placeholder="main"></label></div>
   <div class="row"><button class="pri" id="olLogin">เข้าสู่ระบบ</button>${window.FIREBASE_CONFIG?'':'<button id="olCfgDel" class="sm">ล้างค่าตั้งค่า Firebase</button>'}</div>
   <p class="mute">ทุกเครื่องต้องใช้ "รหัสรายการแข่งขัน" เดียวกัน (เช่น main) ใช้รหัสใหม่เมื่อเริ่มรายการแข่งขันใหม่</p>`;
   $('olLogin').onclick=async()=>{const b=$('olLogin');b.disabled=true;localStorage.setItem(EVKEY,$('olEv').value.trim()||'main');
-   try{await fb.au.signInWithEmailAndPassword(fb.auth,$('olEmail').value.trim(),$('olPass').value)}
+   try{await fb.au.signInWithEmailAndPassword(fb.auth,$('olEmail').value.trim().toLowerCase(),$('olPass').value)}
    catch(e){olMsg=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(e.code)?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':/network/.test(e.code)?'ไม่มีอินเทอร์เน็ต':'เข้าสู่ระบบไม่สำเร็จ: '+e.code;renderOnline()}b.disabled=false};
+  $('olShow').onchange=e=>{$('olPass').type=e.target.checked?'text':'password'};
   $('olCfgDel')&&($('olCfgDel').onclick=()=>{localStorage.removeItem(CFGKEY);location.reload()});
   return}
  box.innerHTML=`<div class="msg ok">ออนไลน์: ${esc(fb.user.email)} · รายการ "${esc(fb.ev)}"</div>${m}
