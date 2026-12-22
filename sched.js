@@ -25,13 +25,27 @@ const rname=m=>m.stage==='k'?koName(m.rnd):m.rname?m.rname+(m.grp?' · สาย
 const sortM=ms=>[...ms].sort((x,y)=>(x.day??0)-(y.day??0)||(toMin(x.time)??9999)-(toMin(y.time)??9999)||(x.court||0)-(y.court||0)||(y.rnd||0)-(x.rnd||0)||(x.slot||0)-(y.slot||0)||String(x.id).localeCompare(String(y.id)));
 function numbers(ms){const n={};let i=0;const used=new Set(ms.filter(m=>m.no).map(m=>+m.no));for(const m of sortM(ms)){if(bye(m))continue;if(m.no){n[m.id]=+m.no;continue}do i++;while(used.has(i));n[m.id]=i}return n}
 const groups=(teams,cat)=>[...new Set(teams.filter(t=>catOf(t)===cat&&t.grp).map(t=>t.grp))].sort();
+// วิธีตัดสินเมื่อชนะเท่ากัน: 'lot' = ดูผลที่พบกัน (2 ทีม) แล้วจับสลาก / 'gd' = ผลต่างประตู ประตูได้ ใบน้อยกว่า แล้วจับสลาก
+let TB='lot';const setTB=v=>{TB=v==='gd'?'gd':'lot'};
+const gKey=r=>TB==='lot'?[r.W]:[r.W,r.F-r.A,r.F,-(r.Rd*3+r.Y)];
+const keyEq=(x,y)=>{const a=gKey(x),b=gKey(y);return a.every((v,i)=>v===b[i])};
+const gMatches=(ms,cat,grp)=>ms.filter(m=>m.stage==='g'&&m.cat===cat&&m.grp===grp&&!bye(m));
+const complete=(ms,cat,grp)=>{const g=gMatches(ms,cat,grp);return g.length>0&&g.every(done)};
 function standings(teams,ms,cat,grp){
  const rows={};teams.filter(t=>catOf(t)===cat&&t.grp===grp).forEach(t=>rows[t.id]={t,P:0,W:0,D:0,L:0,F:0,A:0,Y:0,Rd:0});
  for(const m of ms){if(m.cat!==cat)continue;for(const s of ['a','b']){const r=rows[m[s]];if(r){r.Y+=+m['y'+s]||0;r.Rd+=+m['r'+s]||0}}}
  for(const m of ms){if(m.stage!=='g'||m.cat!==cat||m.grp!==grp||!done(m))continue;const a=rows[m.a],b=rows[m.b];if(!a||!b)continue;
   const sa=+m.sa,sb=+m.sb;a.P++;b.P++;a.F+=sa;a.A+=sb;b.F+=sb;b.A+=sa;
   if(sa>sb){a.W++;b.L++}else if(sb>sa){b.W++;a.L++}else{a.D++;b.D++}}
- return Object.values(rows).sort((x,y)=>y.W-x.W||(y.F-y.A)-(x.F-x.A)||y.F-x.F||(x.Rd*3+x.Y)-(y.Rd*3+y.Y)||x.L-y.L||String(x.t.name).localeCompare(String(y.t.name),'th'));
+ const nm=(x,y)=>String(x.t.name).localeCompare(String(y.t.name),'th');
+ const arr=Object.values(rows).sort((x,y)=>{const a=gKey(x),b=gKey(y);for(let i=0;i<a.length;i++)if(a[i]!==b[i])return b[i]-a[i];return nm(x,y)});
+ const out=[];for(let i=0;i<arr.length;){let j=i+1;while(j<arr.length&&keyEq(arr[i],arr[j]))j++;const blk=arr.slice(i,j);
+  if(blk.length>1){let h2h=false;
+   if(TB==='lot'&&blk.length===2){const m=ms.find(m=>m.stage==='g'&&m.cat===cat&&m.grp===grp&&done(m)&&[m.a,m.b].includes(blk[0].t.id)&&[m.a,m.b].includes(blk[1].t.id)),w=m&&win(m);
+    if(w!=null){if(w===blk[1].t.id)blk.reverse();blk[0].h2h=blk[1].h2h=true;h2h=true}}
+   if(!h2h){const all=blk.every(r=>r.t.lot!=null);if(all){blk.sort((x,y)=>x.t.lot-y.t.lot);blk.forEach(r=>r.byLot=true)}else{blk.sort(nm);blk.forEach(r=>{r.tie=true;r.tieN=blk.length})}}}
+  out.push(...blk);i=j}
+ return out;
 }
 // จัดคู่พบกันหมด (circle method) คืนค่าเป็นรายการรอบ แต่ละรอบเป็นรายการคู่ [a,b]
 function roundRobin(ids){const a=[...ids];if(a.length<2)return [];if(a.length%2)a.push(null);const n=a.length,rs=[];
@@ -61,8 +75,11 @@ function name(T,id){const t=T[id];return t?esc(t.name):'<i class="tbd">ไม่
 // ป้ายทีมที่ยังไม่รู้ผล เช่น "ที่ 1 สาย A", "ผู้ชนะคู่ที่ 43", "ผู้แพ้คู่ที่ 64"
 const srcTxt=x=>!x?'':x.t==='g'?`ที่ ${x.rank} สาย ${x.grp}`:x.t==='w'?`ผู้ชนะคู่ที่ ${x.no}`:x.t==='l'?`ผู้แพ้คู่ที่ ${x.no}`:'';
 // เติมทีมจากผลคู่ก่อนหน้า (ชนะ/แพ้คู่ที่ N) อัตโนมัติ คืนจำนวนคู่ที่เปลี่ยน
-function resolve(ms){let n=0;
- for(let pass=0;pass<4;pass++)for(const m of ms)for(const s of ['a','b']){const x=m['src'+s.toUpperCase()];if(!x||x.t==='g'||m['lock'+s.toUpperCase()])continue;
+function resolve(ms,teams){let n=0;const cache={};
+ for(let pass=0;pass<4;pass++)for(const m of ms)for(const s of ['a','b']){const S_=s.toUpperCase(),x=m['src'+S_];if(!x||m['lock'+S_])continue;
+  if(x.t==='g'){if(!teams)continue;if(m[s]!=null&&!m['auto'+S_])continue;const k=m.cat+'|'+x.grp;
+   if(!(k in cache))cache[k]=complete(ms,m.cat,x.grp)?standings(teams,ms,m.cat,x.grp):null;const r=cache[k]?.[x.rank-1],v=r&&!r.tie?r.t.id:null;
+   if((m[s]??null)!==v){m[s]=v;n++}if(v!=null)m['auto'+S_]=true;else delete m['auto'+S_];continue}
   const pv=ms.find(y=>+y.no===+x.no);const v=pv?(x.t==='w'?win(pv):lose(pv))??null:null;if((m[s]??null)!==v){m[s]=v;n++}}
  return n}
 function side(m,s,ctx){const id=m[s];if(id!=null)return name(ctx.T,id);
@@ -90,11 +107,13 @@ function heroHTML(ms,ctx){
 function listHTML(ms,ctx,dayLabel){
  const out=[];let cur=null;for(const m of sortM(ms)){if(m.day!==cur){cur=m.day;out.push(`<h3 class="dh">${esc(dayLabel(cur))}</h3>`)}out.push(card(m,ctx))}
  return out.join('')||'<p class="mute">ยังไม่มีตารางแข่ง</p>'}
-function tableHTML(teams,ms,cat){
+function tableHTML(teams,ms,cat,edit){
  const gs=groups(teams,cat);if(!gs.length)return '<p class="mute">ยังไม่ได้แบ่งสาย</p>';
- return gs.map(g=>`<div class="stt"><h3>สาย ${esc(g)}</h3><table class="st"><thead><tr><th>#</th><th class="l">ทีม</th><th title="แข่ง">แข่ง</th><th class="hw" title="ชนะ">ชนะ</th><th title="เสมอ">เสมอ</th><th title="แพ้">แพ้</th><th title="ได้-เสีย">ได้-เสีย</th><th title="ใบเหลือง"><span class="yc"></span></th><th title="ใบแดง"><span class="rc"></span></th></tr></thead><tbody>${
-  standings(teams,ms,cat,g).map((r,i)=>`<tr class="${r.t.out?'out':''}"><td><span class="rk r${i+1}">${i+1}</span></td><td class="l"><b>${esc(r.t.name)}</b>${r.t.out?' <small class="xo">ตกรอบ</small>':''}</td><td>${r.P}</td><td class="hw"><b>${r.W}</b></td><td>${r.D}</td><td>${r.L}</td><td>${r.F}-${r.A}</td><td>${r.Y||''}</td><td>${r.Rd||''}</td></tr>`).join('')}</tbody></table></div>`).join('')+
- '<p class="mute small">เรียงอันดับตามจำนวนครั้งที่ชนะ ถ้าเท่ากันดูผลต่างประตู/แต้ม แล้วดูแต้มที่ทำได้ แล้วดูใบเหลือง/แดงที่น้อยกว่า · <span class="yc"></span> ใบเหลือง <span class="rc"></span> ใบแดง (รวมทุกนัด)</p>'}
+ return gs.map(g=>{const st=standings(teams,ms,cat,g),cp=complete(ms,cat,g),tied=st.filter(r=>r.tie),lots=st.some(r=>r.byLot);
+  const ban=cp&&tied.length?`<div class="tieb">⚠ <b>ชนะเท่ากัน ${tied.length} ทีม</b>${tied.length>2?' (งูกินหาง)':''}: ${tied.map(r=>esc(r.t.name)).join(', ')} — ต้อง<b>จับสลาก</b>เพื่อหาอันดับ${edit?`<br><button class="pri sm" data-lot="${esc(g)}" data-cat="${esc(cat)}">🎲 บันทึกผลจับสลาก</button>`:'<br><small>รอผลจับสลากจากกรรมการ</small>'}</div>`:lots&&edit?`<div class="tieb ok">🎲 อันดับที่ชนะเท่ากันตัดสินด้วยการจับสลากแล้ว <button class="sm" data-lot="${esc(g)}" data-cat="${esc(cat)}">แก้ไขผลจับสลาก</button></div>`:'';
+  return `<div class="stt"><h3>สาย ${esc(g)}${cp?' <small class="fin">จบรอบแบ่งสาย</small>':''}</h3>${ban}<table class="st"><thead><tr><th>#</th><th class="l">ทีม</th><th title="แข่ง">แข่ง</th><th class="hw" title="ชนะ">ชนะ</th><th title="เสมอ">เสมอ</th><th title="แพ้">แพ้</th><th title="ได้-เสีย">ได้-เสีย</th><th title="ใบเหลือง"><span class="yc"></span></th><th title="ใบแดง"><span class="rc"></span></th></tr></thead><tbody>${
+  st.map((r,i)=>`<tr class="${r.t.out?'out':''} ${r.tie&&cp?'tier':''}"><td><span class="rk r${i+1}">${r.tie&&cp?'?':i+1}</span></td><td class="l"><b>${esc(r.t.name)}</b>${r.byLot?' <small class="lotb">🎲 จับสลาก</small>':''}${r.h2h&&cp?' <small class="lotb">ชนะกันเอง</small>':''}${r.t.out?' <small class="xo">ตกรอบ</small>':''}</td><td>${r.P}</td><td class="hw"><b>${r.W}</b></td><td>${r.D}</td><td>${r.L}</td><td>${r.F}-${r.A}</td><td>${r.Y||''}</td><td>${r.Rd||''}</td></tr>`).join('')}</tbody></table></div>`}).join('')+
+ `<p class="mute small">เรียงอันดับตามจำนวนครั้งที่ชนะ ${TB==='lot'?'ถ้าชนะเท่ากัน 2 ทีม ดูผลที่พบกันเอง ถ้าเท่ากัน 3 ทีมขึ้นไป (งูกินหาง) หรือพบกันแล้วเสมอ ตัดสินด้วยการจับสลาก':'ถ้าเท่ากันดูผลต่างประตู ประตูที่ทำได้ ใบเหลือง/แดงที่น้อยกว่า ถ้ายังเท่ากันตัดสินด้วยการจับสลาก'} · <span class="yc"></span> ใบเหลือง <span class="rc"></span> ใบแดง (รวมทุกนัด)</p>`}
 function bracketHTML(ms,cat,ctx){
  const kx=ms.filter(m=>m.stage==='x'&&m.cat===cat);
  if(kx.length&&!ms.some(m=>m.stage==='k'&&m.cat===cat)){const rs=[];for(const m of [...kx].sort((a,b)=>(+a.no||0)-(+b.no||0)))if(!rs.includes(m.rname||''))rs.push(m.rname||'');
@@ -104,5 +123,5 @@ function bracketHTML(ms,cat,ctx){
  const rs=[...new Set(ko.map(m=>m.rnd))].sort((a,b)=>b-a);
  const champ=ko.find(m=>m.rnd===2),cw=champ&&win(champ);
  return `${cw!=null?`<div class="champ">🏆 แชมป์: <b>${name(ctx.T,cw)}</b></div>`:''}<div class="br">${rs.map(r=>`<div class="bc"><h3>${koName(r)}</h3>${ko.filter(m=>m.rnd===r).sort((a,b)=>a.slot-b.slot).map(m=>card(m,ctx)).join('')}</div>`).join('')}</div>`}
-window.SCH={srcTxt,resolve,esc,catOf,toMin,fromMin,has,isLive,heroHTML,done,bye,win,lose,koName,rname,sortM,numbers,groups,standings,roundRobin,propagate,koPairs,card,listHTML,tableHTML,bracketHTML};
+window.SCH={setTB,complete,gMatches,srcTxt,resolve,esc,catOf,toMin,fromMin,has,isLive,heroHTML,done,bye,win,lose,koName,rname,sortM,numbers,groups,standings,roundRobin,propagate,koPairs,card,listHTML,tableHTML,bracketHTML};
 })();

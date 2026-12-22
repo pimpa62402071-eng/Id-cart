@@ -50,7 +50,7 @@ const thDate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return n
 const dayLbl=i=>`วันที่ ${+i+1}${dayDate(+i)?' – '+thDate(dayDate(+i)):''}`;
 function nowCtx(){const n=new Date(),t=`${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`;for(let i=0;i<(+D.comp?.days||0);i++)if(dayDate(i)===t)return {day:i,min:n.getHours()*60+n.getMinutes()};return null}
 function render(){
- if(ready<3)return;const c=D.comp||{};
+ if(ready<3)return;const c=D.comp||{};SCH.setTB(c.tb);
  $('title').textContent=c.name||'ตารางแข่งขัน';document.title='ตารางแข่ง · '+(c.name||'');
  const teams=Object.values(D.teams),ms=Object.values(D.matches);
  $('sub').textContent=ms.length?`${teams.length} ทีม · ${ms.filter(m=>!SCH.bye(m)).length} คู่ · แข่งแล้ว ${ms.filter(SCH.done).length} คู่`:'ยังไม่มีตารางแข่ง';

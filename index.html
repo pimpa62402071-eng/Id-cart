@@ -407,6 +407,7 @@ nav button span{white-space:nowrap}
    <label>เริ่มเวลา<input id="sStart" type="time"></label>
   </div>
   <p class="mute small">ถ้าวันนั้นมีคู่อยู่แล้ว คู่ใหม่จะต่อเวลาจากคู่สุดท้ายให้อัตโนมัติ</p>
+  <label>เมื่อชนะเท่ากันในสาย<select id="sTB"><option value="lot">ดูผลที่พบกันเอง ถ้างูกินหาง/เสมอกัน → จับสลาก</option><option value="gd">ดูผลต่างประตู ประตูได้ ใบน้อยกว่า → จับสลาก</option></select></label>
   <h3>1. แบ่งสาย</h3>
   <div class="row"><label style="flex:0 0 120px">จำนวนสาย<input id="sNG" type="number" min="1" max="8" value="2" inputmode="numeric"></label><button id="sDraw">🎲 จับสลากแบ่งสาย</button></div>
   <div id="sGrp"></div>
@@ -1127,16 +1128,16 @@ function place(list,day){const {courts,dur}=sCfg();let t=nextFree(day),prev=new 
   if(!pick.length)pick.push(pend[0]);
   pick.forEach((m,i)=>{m.day=day;m.time=SCH.fromMin(t);m.court=i+1});pend=pend.filter(m=>!pick.includes(m));prev=used;t+=dur}
  return t}
-function renderSched(){try{renderEx()}catch(e){console.warn(e)}if(mDraw&&$('mEd').classList.contains('on'))mDraw();
+function renderSched(){SCH.setTB(S.comp.tb);if(SCH.resolve(MS(),S.teams)){save()}try{renderEx()}catch(e){console.warn(e)}if(mDraw&&$('mEd').classList.contains('on'))mDraw();
  const cs=cats(),v=$('sCat').value;$('sCat').innerHTML=(cs.length>1?'<option value="*">ทุกรุ่น</option>':'')+cs.map(c=>`<option value="${esc(c)}">${esc(c||'ทั่วไป (ไม่ระบุรุ่น)')}</option>`).join('');
  if([...$('sCat').options].some(o=>o.value===v))$('sCat').value=v;
  dayOpts('sDay','ทุกวัน',false);dayOpts('sGenDay');
- const c=sCfg();for(const [id,k,d] of [['sCourts','courts',2],['sDur','sDur',30],['sStart','sStart','09:00']])if(document.activeElement!==$(id))$(id).value=S.comp[k]??d;
+ const c=sCfg();$('sTB').value=S.comp.tb||'lot';for(const [id,k,d] of [['sCourts','courts',2],['sDur','sDur',30],['sStart','sStart','09:00']])if(document.activeElement!==$(id))$(id).value=S.comp[k]??d;
  document.querySelectorAll('#sView button').forEach(b=>b.classList.toggle('on',b.dataset.v===sView));
  const cat=curCat(),T=tById(),all=MS(),ms=all.filter(m=>cat==null||m.cat===cat),d=$('sDay').value;
  const ctx={T,ms:all,num:SCH.numbers(all),now:nowCtx(),dur:c.dur,edit:true,showCat:cat==null};
  const per=f=>(cat==null?cs:[cat]).map(k=>(cat==null?`<h2 class="sh">${esc(k||'ทั่วไป')}</h2>`:'')+f(k)).join('');
- $('sOut').innerHTML=SCH.heroHTML(all,{...ctx,showCat:true})+`<div class="card">${sView==='list'?SCH.listHTML(d===''?ms:ms.filter(m=>m.day===+d),ctx,dayLbl):sView==='table'?per(k=>SCH.tableHTML(S.teams,all,k)):per(k=>SCH.bracketHTML(all,k,ctx))}</div>`;
+ $('sOut').innerHTML=SCH.heroHTML(all,{...ctx,showCat:true})+`<div class="card">${sView==='list'?SCH.listHTML(d===''?ms:ms.filter(m=>m.day===+d),ctx,dayLbl):sView==='table'?per(k=>SCH.tableHTML(S.teams,all,k,true)):per(k=>SCH.bracketHTML(all,k,ctx))}</div>`;
  // แบ่งสาย
  const k=cat??cs[0]??'',ts=S.teams.filter(t=>SCH.catOf(t)===k),L='ABCDEFGH';
  $('sGrp').innerHTML=ts.length?`<p class="mute small">${cat==null?'รุ่น '+esc(k||'ทั่วไป')+' · ':''}เลือกสายของแต่ละทีมเองได้</p><div class="grpl">${ts.map(t=>`<span>${esc(t.name)}${isOut(t)?' <small class="xo">ตกรอบ</small>':''}</span><select data-g="${t.id}"><option value="">– ไม่อยู่สาย –</option>${[...L].map(x=>`<option ${t.grp===x?'selected':''}>${x}</option>`).join('')}</select>`).join('')}</div>`:'<p class="mute">ยังไม่มีทีมในรุ่นนี้</p>';
@@ -1148,6 +1149,7 @@ function renderSched(){try{renderEx()}catch(e){console.warn(e)}if(mDraw&&$('mEd'
 }
 $('sCat').onchange=$('sDay').onchange=()=>renderSched();
 $('sView').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;sView=b.dataset.v;renderSched()};
+$('sTB').onchange=()=>{S.comp.tb=$('sTB').value;SCH.setTB(S.comp.tb);SCH.resolve(MS(),S.teams);save();renderAll()};
 $('sCourts').onchange=()=>{S.comp.courts=Math.max(1,+$('sCourts').value||2);save()};
 $('sDur').onchange=()=>{S.comp.sDur=Math.max(5,+$('sDur').value||30);save()};
 $('sStart').onchange=()=>{S.comp.sStart=$('sStart').value||'09:00';save()};
@@ -1223,7 +1225,7 @@ $('sFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.va
   if(pa)m.srcA=pa;if(pb)m.srcB=pb;if(rn)m.rname=rn;
   if(r.no)m.no=r.no;if(r.sa!=null){m.sa=r.sa;m.sb=r.sb}if(r.ev?.length){m.ev=r.ev;for(const s of ['a','b'])for(const c of ['y','r']){const n=r.ev.filter(e=>e.s===s&&e.c===c).length;if(n)m[c+s]=n}}
   MS().push(m);n++}
- SCH.resolve(MS());save();sView='list';$('sDay').value='';renderAll();toast(`นำเข้าตารางแข่งแล้ว ${n} คู่`)};
+ SCH.resolve(MS(),S.teams);save();sView='list';$('sDay').value='';renderAll();toast(`นำเข้าตารางแข่งแล้ว ${n} คู่`)};
 
 // ---- ส่งออกผลการแข่ง + โปรแกรมวันถัดไป
 const sideTxt=(m,s)=>m[s]!=null&&team(m[s])?team(m[s]).name:(SCH.srcTxt(m['src'+s.toUpperCase()])||'รอทีม');
@@ -1269,12 +1271,30 @@ $('sExTxt').onclick=async()=>{const t=exText(+$('sExDay').value,$('sExNext').che
 $('sAdd').onclick=()=>{const k=admCat(),day=+$('sGenDay').value||0,m={id:uid(),cat:k,stage:'g',grp:'',day,time:SCH.fromMin(nextFree(day)),court:1,a:null,b:null};MS().push(m);save();renderSched();openMatch(m.id,true)};
 $('sClear').onclick=async()=>{const k=admCat(),n=MS().filter(m=>m.cat===k).length;if(!n)return toast('รุ่นนี้ยังไม่มีตาราง');
  if(await ask(`ลบตารางแข่งและผลทั้งหมดของรุ่น "${k||'ทั่วไป'}" (${n} คู่)?`)){S.matches=MS().filter(m=>m.cat!==k);save();renderAll();toast('ลบตารางแล้ว')}};
-$('sOut').onclick=e=>{const c=e.target.closest('[data-m]');if(c)openMatch(c.dataset.m)};
+$('sOut').onclick=e=>{const l=e.target.closest('[data-lot]');if(l)return openLot(l.dataset.cat,l.dataset.lot);const c=e.target.closest('[data-m]');if(c)openMatch(c.dataset.m)};
+// จำนวนทีมที่ผ่านจากสาย (ดูจากคู่รอบถัดไปที่อ้าง "ที่ N สาย X")
+const qualOf=(cat,grp)=>Math.max(0,...MS().filter(m=>m.cat===cat).flatMap(m=>[m.srcA,m.srcB]).filter(x=>x&&x.t==='g'&&x.grp===grp).map(x=>x.rank));
+async function offerOut(cat,grp){if(!SCH.complete(MS(),cat,grp))return;const st=SCH.standings(S.teams,MS(),cat,grp);if(st.some(r=>r.tie))return;const q=qualOf(cat,grp);if(!q)return;
+ const outs=st.slice(q).map(r=>r.t).filter(t=>!isOut(t));if(!outs.length)return;
+ if(await ask(`สาย ${grp}${cat?' ('+cat+')':''} จบรอบแบ่งสายแล้ว\nผ่านเข้ารอบ: ${st.slice(0,q).map((r,i)=>`ที่ ${i+1} ${r.t.name}`).join(', ')}\n\nทำเครื่องหมาย "ตกรอบ" ให้ ${outs.map(t=>t.name).join(', ')} เลยหรือไม่?`)){const ts=new Date().toISOString();outs.forEach(t=>{const x=team(t.id);if(x)x.out=ts});save();renderAll()}}
+function openLot(cat,grp){SCH.setTB(S.comp.tb);const st=SCH.standings(S.teams,MS(),cat,grp);
+ const blocks=[];st.forEach((r,i)=>{if(!(r.tie||r.byLot))return;const k=S.comp.tb==='gd'?JSON.stringify([r.W,r.F-r.A,r.F,r.Rd*3+r.Y]):String(r.W);const b=blocks.find(b=>b.k===k&&b.end===i-1);if(b){b.rows.push(r);b.end=i}else blocks.push({k,W:r.W,start:i,end:i,rows:[r]})});
+ if(!blocks.length)return toast('สายนี้ไม่มีทีมที่ต้องจับสลาก');
+ $('mEdBody').innerHTML=`<h2 style="margin:0 0 4px">🎲 ผลจับสลาก สาย ${esc(grp)}${cat?' · '+esc(cat):''}</h2><p class="mute" style="margin:0 0 8px">ทีมเหล่านี้ชนะเท่ากัน ให้จับสลากต่อหน้าผู้จัดการทีม แล้วเลือกอันดับที่แต่ละทีมจับได้ หรือกด "สุ่มให้" เพื่อให้แอปสุ่ม</p>
+ ${blocks.map((b,bi)=>`<div class="medit" style="padding:10px 12px"><b>ชนะ ${b.W} ครั้งเท่ากัน ${b.rows.length} ทีม · แย่งอันดับ ${b.start+1}–${b.end+1}</b>${b.rows.map(r=>`<label style="margin-top:8px">${esc(r.t.name)} <small>(ได้-เสีย ${r.F}-${r.A})</small><select data-b="${bi}" data-t="${r.t.id}"><option value="">– อันดับที่จับได้ –</option>${b.rows.map((_,j)=>`<option value="${b.start+1+j}" ${r.t.lot===b.start+1+j?'selected':''}>อันดับ ${b.start+1+j}</option>`).join('')}</select></label>`).join('')}</div>`).join('')}
+ <div class="row act" style="margin-top:10px"><button class="pri" id="lSave">บันทึกผลจับสลาก</button><button id="lRand">🎲 สุ่มให้</button><button id="lClr">ล้างผล</button><button id="lX">ปิด</button></div>`;
+ const sels=()=>[...$('mEdBody').querySelectorAll('select[data-t]')];
+ $('lX').onclick=()=>$('mEd').classList.remove('on');
+ $('lRand').onclick=()=>{blocks.forEach((b,bi)=>{const ss=sels().filter(x=>+x.dataset.b===bi),v=ss.map((_,j)=>b.start+1+j);for(let i=v.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[v[i],v[j]]=[v[j],v[i]]}ss.forEach((x,i)=>x.value=v[i])});toast('สุ่มแล้ว ตรวจแล้วกดบันทึก')};
+ $('lClr').onclick=async()=>{if(!await ask('ล้างผลจับสลากของสายนี้?'))return;blocks.forEach(b=>b.rows.forEach(r=>{const t=team(r.t.id);if(t)delete t.lot}));SCH.resolve(MS(),S.teams);save();$('mEd').classList.remove('on');renderAll()};
+ $('lSave').onclick=async()=>{for(const [bi,b] of blocks.entries()){const v=sels().filter(x=>+x.dataset.b===bi).map(x=>x.value);if(v.some(x=>!x))return toast('เลือกอันดับให้ครบทุกทีม');if(new Set(v).size!==v.length)return toast('อันดับซ้ำกัน')}
+  sels().forEach(x=>{const t=team(x.dataset.t);if(t)t.lot=+x.value});SCH.resolve(MS(),S.teams);save();$('mEd').classList.remove('on');renderAll();toast('บันทึกผลจับสลากแล้ว');await offerOut(cat,grp)};
+ $('mEd').classList.add('on')}
 $('mEd').onclick=e=>{if(e.target.id==='mEd')$('mX').click()};
 let mDraw=null;
 function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;const cur=()=>MS().find(x=>x.id===id)||m0;
  const T=tById(),n=SCH.numbers(MS())[id],ko=m0.stage==='k'||m0.stage==='x',m=m0;
- const hint=x=>{if(!x||x.t!=='g')return '';const st=SCH.standings(S.teams,MS(),m.cat,x.grp);const r=st[x.rank-1];return `<small class="mute" style="display:block;margin-top:4px">${r&&r.P?`ตามตารางคะแนนในแอปตอนนี้: <b>${esc(r.t.name)}</b> (ชนะ ${r.W})`:'ยังไม่มีผลรอบแบ่งสายในแอป'} · เลือกทีมเองเมื่อจบรอบแบ่งสาย</small>`};
+ const hint=x=>{if(!x||x.t!=='g')return '';const st=SCH.standings(S.teams,MS(),m.cat,x.grp);const r=st[x.rank-1];return `<small class="mute" style="display:block;margin-top:4px">${r&&r.P?`ตามตารางคะแนนในแอปตอนนี้: <b>${esc(r.t.name)}</b> (ชนะ ${r.W})`:'ยังไม่มีผลรอบแบ่งสายในแอป'} · แอปเติมทีมให้เองเมื่อจบรอบแบ่งสาย (ถ้าชนะเท่ากันต้องบันทึกผลจับสลากก่อน) หรือเลือกเองได้</small>`};
  const ts=S.teams.filter(t=>SCH.catOf(t)===m.cat),opt=v=>`<option value="">– เลือกทีม –</option>`+ts.map(t=>`<option value="${t.id}" ${v===t.id?'selected':''}>${esc(t.name)}${t.grp?' (สาย '+t.grp+')':''}</option>`).join('');
  $('mEdBody').innerHTML=`<h2 style="margin:0 0 4px">${n?'คู่ที่ '+n+' · ':''}${esc(SCH.rname(m)||'คู่แข่งขัน')}</h2>
  <div class="minfo"><span>${esc(m.cat||'ทั่วไป')} · ${m.day!=null?dayLbl(m.day):'ยังไม่กำหนดวัน'} · ${m.time?esc(m.time)+' น.':'ยังไม่กำหนดเวลา'} · ${m.court?'สนาม '+m.court:'ยังไม่กำหนดสนาม'}</span><button class="sm" id="mEdit">✏️ แก้ไข</button></div>
@@ -1286,7 +1306,7 @@ function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;cons
  <div class="row act" style="margin-top:8px"><button id="mX" style="flex:1">ปิด</button></div>`;
  dayOpts('mDay',null,false);$('mDay').value=m.day??0;
  const close=()=>{$('mEd').classList.remove('on');mDraw=null;renderAll()};
- const commit=()=>{const m=cur();if(ko){SCH.propagate(MS(),m.cat);SCH.resolve(MS())}save();mDraw();renderSched()};
+ const commit=()=>{const m=cur();if(ko){SCH.propagate(MS(),m.cat);SCH.resolve(MS(),S.teams)}save();mDraw();renderSched()};
  const nm=(m,s)=>m[s]!=null&&team(m[s])?esc(team(m[s]).name):'<span class="mute">ยังไม่มีทีม</span>';
  const ctl=(k,v,lbl,cls)=>`<div class="ctl ${cls}"><button data-k="${k}" data-d="-1" aria-label="ลด${lbl}">−</button><span>${cls==='sc'?esc(v):(v||0)}</span><button data-k="${k}" data-d="1" aria-label="เพิ่ม${lbl}">+</button></div>`;
  const cnVal={};
@@ -1306,7 +1326,7 @@ function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;cons
   $('mClr')&&($('mClr').onclick=async()=>{if(!await ask('ล้างคะแนนและใบเหลือง/แดงของคู่นี้?'))return;const m=cur();['sa','sb','w','live','t0','ya','yb','ra','rb','ev'].forEach(k=>delete m[k]);commit()});
   $('mEnd')&&($('mEnd').onclick=async()=>{const m=cur();if(ko&&+m.sa===+m.sb&&!m.w)return toast('ผลเสมอ เลือกทีมผู้ชนะก่อน');
    if(!await ask(`จบการแข่งขัน ${team(m.a)?.name||''} ${m.sa} : ${m.sb} ${team(m.b)?.name||''}?`))return;
-   delete m.live;if(!ko||+m.sa!==+m.sb)delete m.w;commit();
+   delete m.live;if(!ko||+m.sa!==+m.sb)delete m.w;SCH.resolve(MS(),S.teams);commit();if(!ko&&m.grp){const st=SCH.complete(MS(),m.cat,m.grp)&&SCH.standings(S.teams,MS(),m.cat,m.grp);if(st&&st.some(r=>r.tie))toast(`สาย ${m.grp} ชนะเท่ากัน ต้องจับสลาก — ดูที่แท็บตารางคะแนน`);else await offerOut(m.cat,m.grp)}
    const w=SCH.win(m),l=SCH.lose(m);
    if(ko&&w!=null&&(m.rnd===2||/ชิงชนะเลิศ/.test(m.rname||'')))toast('🏆 แชมป์: '+(team(w)?.name||''));
    if(ko&&l!=null&&team(l)&&!isOut(team(l))&&!MS().some(x=>m.no&&[x.srcA,x.srcB].some(q=>q&&q.t==='l'&&+q.no===+m.no))&&await ask(`ทีม "${team(l).name}" แพ้ใน${m.stage==='x'?(m.rname||'รอบน็อกเอาต์').replace(/^(?!รอบ)/,'รอบ'):'รอบ'+SCH.koName(m.rnd)} ทำเครื่องหมาย "ตกรอบ" เลยหรือไม่? (จะไม่แสดงในรายการเช็คชื่ออีก)`)){team(l).out=new Date().toISOString();save();renderAll()}})};
@@ -1336,7 +1356,7 @@ function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;cons
   if(sameC.length&&!await ask(`สนาม ${nc} เวลา ${nt} น. มีคู่ "${nmx(sameC[0])}" อยู่แล้ว บันทึกต่อหรือไม่?`))return;
   if(busy.length&&!await ask(`ทีมในคู่นี้มีแข่งคู่ "${nmx(busy[0])}" เวลา ${nt} น. อยู่แล้ว บันทึกต่อหรือไม่?`))return;
   m.day=+$('mDay').value||0;m.time=$('mTime').value;m.court=+$('mCourt').value||null;for(const [k,v] of [['A',a],['B',b]]){const s=k.toLowerCase();if(m['src'+k]&&v!==(m[s]??null)){if(v)m['lock'+k]=true;else delete m['lock'+k]}}m.a=a;m.b=b;if($('mGrp'))m.grp=$('mGrp').value.trim().toUpperCase();
-  if(ko){SCH.propagate(MS(),m.cat);SCH.resolve(MS())}save();toast('บันทึกแล้ว');close()};
+  if(ko){SCH.propagate(MS(),m.cat);SCH.resolve(MS(),S.teams)}save();toast('บันทึกแล้ว');close()};
  $('mEd').classList.add('on')}
 setInterval(()=>{if(document.body.dataset.tab==='t-sched'&&!$('mEd').classList.contains('on'))renderSched()},60000);
 // ---- โปรไฟล์ผู้เข้าแข่งขัน
