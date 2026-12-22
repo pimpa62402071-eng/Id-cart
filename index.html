@@ -233,6 +233,9 @@ details.dt{border:0;border-radius:16px;padding:12px 14px;margin:0 0 10px;box-sha
 .ctl{display:flex;align-items:center;justify-content:center;gap:6px}.ctl button{min-width:44px;min-height:44px;padding:0;border-radius:12px;font:700 22px Kanit,sans-serif}
 .ctl.sc span{font:800 44px Kanit,sans-serif;font-style:italic;min-width:58px}.ctl.sc button[data-d="1"]{background:var(--navy);color:var(--lime);border-color:var(--navy);min-width:56px;min-height:56px;font-size:28px}
 .lvc{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:6px}.lvc .yc,.lvc .rc{width:16px;height:22px}.ctl.cd span{font:700 20px Kanit,sans-serif;min-width:24px}.ctl.cd button{min-width:40px;min-height:40px}
+.minfo{display:flex;align-items:center;gap:8px;justify-content:space-between;color:var(--mute);margin:2px 0 4px}.minfo span{flex:1}
+.medit{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;margin:8px 0}.medit[open]{padding-bottom:12px;border-color:var(--navy)}
+.medit summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:600 15px Kanit,sans-serif;color:var(--navy)}
 .grpl{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center;margin:8px 0}.grpl select{min-height:40px}
 #sAdm summary{cursor:pointer;font:700 17px Kanit,sans-serif;min-height:44px;display:flex;align-items:center}
 #sAdm h3{margin:16px 0 4px;font:700 15px Kanit,sans-serif}
@@ -1166,12 +1169,13 @@ let mDraw=null;
 function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;const cur=()=>MS().find(x=>x.id===id)||m0;
  const T=tById(),n=SCH.numbers(MS())[id],ko=m0.stage==='k',m=m0;
  const ts=S.teams.filter(t=>SCH.catOf(t)===m.cat),opt=v=>`<option value="">– เลือกทีม –</option>`+ts.map(t=>`<option value="${t.id}" ${v===t.id?'selected':''}>${esc(t.name)}${t.grp?' (สาย '+t.grp+')':''}</option>`).join('');
- $('mEdBody').innerHTML=`<h2 style="margin:0 0 4px">${n?'คู่ที่ '+n+' · ':''}${esc(SCH.rname(m)||'คู่แข่งขัน')}</h2><p class="mute" style="margin:0">${esc(m.cat||'ทั่วไป')}${m.time?' · '+dayLbl(m.day)+' · '+esc(m.time)+' น.':''}${m.court?' · สนาม '+m.court:''}</p>
- <div id="mLive"></div>
- <details ${isNew?'open':''}><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600">แก้วัน เวลา สนาม และทีม</summary>
+ $('mEdBody').innerHTML=`<h2 style="margin:0 0 4px">${n?'คู่ที่ '+n+' · ':''}${esc(SCH.rname(m)||'คู่แข่งขัน')}</h2>
+ <div class="minfo"><span>${esc(m.cat||'ทั่วไป')} · ${m.day!=null?dayLbl(m.day):'ยังไม่กำหนดวัน'} · ${m.time?esc(m.time)+' น.':'ยังไม่กำหนดเวลา'} · ${m.court?'สนาม '+m.court:'ยังไม่กำหนดสนาม'}</span><button class="sm" id="mEdit">✏️ แก้ไข</button></div>
+ <details id="mDet" class="medit" ${isNew||!SCH.has(m)&&!m.live?'open':''}><summary>✏️ แก้ไขวันแข่ง เวลา สนาม และทีม</summary>
  <div class="grid"><label>วัน<select id="mDay"></select></label><label>เวลา<input id="mTime" type="time" value="${esc(m.time||'')}"></label><label>สนาม<input id="mCourt" type="number" min="1" inputmode="numeric" value="${esc(m.court||'')}"></label>${ko?'':`<label>สาย<input id="mGrp" maxlength="2" value="${esc(m.grp||'')}" placeholder="เช่น A"></label>`}
  <label>ทีมแรก<select id="mA">${opt(m.a)}</select></label><label>ทีมที่สอง<select id="mB">${opt(m.b)}</select></label></div>
- <div class="row"><button class="pri" id="mSave">บันทึกวัน เวลา และทีม</button><button class="danger" id="mDel">ลบคู่นี้</button></div></details>
+ <div class="row"><button class="pri" id="mSave">บันทึกการแก้ไข</button><button class="danger" id="mDel">ลบคู่นี้</button></div></details>
+ <div id="mLive"></div>
  <div class="row act" style="margin-top:8px"><button id="mX" style="flex:1">ปิด</button></div>`;
  dayOpts('mDay',null,false);$('mDay').value=m.day??0;
  const close=()=>{$('mEd').classList.remove('on');mDraw=null;renderAll()};
@@ -1200,9 +1204,16 @@ function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;cons
   if(k[0]==='r'&&dd>0)toast('🟥 ใบแดง: '+(team(m[k.slice(1)])?.name||''));
   if(navigator.vibrate)navigator.vibrate(15);commit()};
  mDraw();
+ $('mEdit').onclick=()=>{$('mDet').open=true;$('mDet').scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('mTime').focus(),300)};
  $('mX').onclick=close;
  $('mDel').onclick=async()=>{if(!await ask('ลบคู่นี้ออกจากตาราง?'))return;S.matches=MS().filter(x=>x.id!==id);if(ko)SCH.propagate(S.matches,m.cat);save();close()};
- $('mSave').onclick=()=>{const m=cur(),a=$('mA').value||null,b=$('mB').value||null;if(a&&a===b)return toast('เลือกทีมซ้ำกัน');
+ $('mSave').onclick=async()=>{const m=cur(),a=$('mA').value||null,b=$('mB').value||null;if(a&&a===b)return toast('เลือกทีมซ้ำกัน');
+  const nd=+$('mDay').value||0,nt=$('mTime').value,nc=+$('mCourt').value||null;
+  const clash=nt?MS().filter(x=>x.id!==id&&!SCH.bye(x)&&x.day===nd&&x.time===nt):[];
+  const sameC=clash.filter(x=>nc&&x.court===nc),busy=clash.filter(x=>[x.a,x.b].some(t=>t&&(t===a||t===b)));
+  const nmx=x=>`${team(x.a)?.name||'?'} – ${team(x.b)?.name||'?'}`;
+  if(sameC.length&&!await ask(`สนาม ${nc} เวลา ${nt} น. มีคู่ "${nmx(sameC[0])}" อยู่แล้ว บันทึกต่อหรือไม่?`))return;
+  if(busy.length&&!await ask(`ทีมในคู่นี้มีแข่งคู่ "${nmx(busy[0])}" เวลา ${nt} น. อยู่แล้ว บันทึกต่อหรือไม่?`))return;
   m.day=+$('mDay').value||0;m.time=$('mTime').value;m.court=+$('mCourt').value||null;m.a=a;m.b=b;if($('mGrp'))m.grp=$('mGrp').value.trim().toUpperCase();
   if(ko)SCH.propagate(MS(),m.cat);save();toast('บันทึกแล้ว');close()};
  $('mEd').classList.add('on')}
