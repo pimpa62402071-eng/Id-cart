@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1428">
+<title>ตารางแข่งขัน</title>
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,400;0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sched.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f6;color:#0a1428;font:400 15px Kanit,sans-serif}
+header{background:#0a1428 linear-gradient(115deg,transparent 60%,#ffffff08 60% 70%,transparent 70%);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 16px;border-bottom:4px solid #c4f82a}
+.brand{font:800 13px Kanit,sans-serif;font-style:italic;letter-spacing:.06em;color:#c4f82a}
+h1{margin:4px 0 2px;font:800 24px Kanit,sans-serif;font-style:italic;line-height:1.2}
+header p{margin:0;color:#b8c3d9;font-size:14px}
+main{max-width:760px;margin:0 auto;padding:12px 12px 40px}
+.bar{position:sticky;top:0;z-index:2;background:#eef1f6;padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chips button{flex:none;border-radius:99px;min-height:38px;padding:4px 14px;font:600 14px Kanit,sans-serif;border:1.5px solid #dde3ee;background:#fff;color:#0a1428;cursor:pointer}
+.chips button.on{background:#0a1428;color:#c4f82a;border-color:#0a1428}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:12px;padding:4px;gap:4px;border:1px solid #dde3ee}
+.tabs button{border:0;background:transparent;border-radius:9px;min-height:40px;font:600 14px Kanit,sans-serif;color:#5b6780;cursor:pointer}
+.tabs button.on{background:#c4f82a;color:#0a1428}
+.mute{color:#5b6780}.sh{font:800 18px Kanit,sans-serif;font-style:italic;margin:18px 0 4px}
+.msg{background:#fff;border-radius:12px;padding:16px;text-align:center}
+footer{text-align:center;margin-top:24px;font-size:13px}footer a{color:#5b6780}
+</style>
+</head>
+<body>
+<header><div class="brand">▶ LIVE · ตารางแข่งขัน</div><h1 id="title">ตารางแข่งขัน</h1><p id="sub">กำลังโหลด…</p></header>
+<main>
+ <div class="bar"><div class="chips" id="cats"></div><div class="tabs" id="tabs"><button data-v="list" class="on">คู่แข่งขัน</button><button data-v="table">ตารางคะแนน</button><button data-v="ko">น็อกเอาต์</button></div><div class="chips" id="days"></div></div>
+ <div id="out"><p class="msg mute">กำลังโหลดตารางแข่ง…</p></div>
+ <footer><p class="mute">อัปเดตอัตโนมัติเมื่อเจ้าหน้าที่บันทึกผล</p><a href="./">สำหรับเจ้าหน้าที่ →</a></footer>
+</main>
+<script src="firebase-config.js"></script>
+<script src="sched.js"></script>
+<script type="module">
+const $=id=>document.getElementById(id),esc=SCH.esc;
+const ev=((new URLSearchParams(location.search).get('ev'))||'main').replace(/[^\w-]/g,'')||'main';
+let cfg=window.FIREBASE_CONFIG;try{cfg=cfg||JSON.parse(localStorage.getItem('idcheck-fbcfg')||'null')}catch(e){}
+const D={comp:null,teams:{},matches:{}},V={cat:null,view:'list',day:null};let ready=0;
+const pad=n=>String(n).padStart(2,'0');
+const dayDate=i=>{const s=D.comp?.start;if(!s)return '';const [y,m,d]=s.split('-').map(Number),x=new Date(y,m-1,d+i);return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`};
+const thDate=s=>{if(!s)return '';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short'})};
+const dayLbl=i=>`วันที่ ${+i+1}${dayDate(+i)?' – '+thDate(dayDate(+i)):''}`;
+function nowCtx(){const n=new Date(),t=`${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`;for(let i=0;i<(+D.comp?.days||0);i++)if(dayDate(i)===t)return {day:i,min:n.getHours()*60+n.getMinutes()};return null}
+function render(){
+ if(ready<3)return;const c=D.comp||{};
+ $('title').textContent=c.name||'ตารางแข่งขัน';document.title='ตารางแข่ง · '+(c.name||'');
+ const teams=Object.values(D.teams),ms=Object.values(D.matches);
+ $('sub').textContent=ms.length?`${teams.length} ทีม · ${ms.filter(m=>!SCH.bye(m)).length} คู่ · แข่งแล้ว ${ms.filter(SCH.done).length} คู่`:'ยังไม่มีตารางแข่ง';
+ const cats=[...new Set([...teams.map(SCH.catOf),...ms.map(m=>m.cat||'')])].sort((a,b)=>a.localeCompare(b,'th'));
+ if(V.cat==null||!cats.includes(V.cat))V.cat=cats.find(k=>ms.some(m=>(m.cat||'')===k))??cats[0]??'';
+ $('cats').innerHTML=cats.length>1?cats.map(k=>`<button data-c="${esc(k)}" class="${k===V.cat?'on':''}">${esc(k||'ทั่วไป')}</button>`).join(''):'';
+ document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===V.view));
+ const T=Object.fromEntries(teams.map(t=>[t.id,t])),now=nowCtx(),cm=ms.filter(m=>(m.cat||'')===V.cat);
+ const days=[...new Set(cm.map(m=>m.day??0))].sort((a,b)=>a-b);
+ if(V.day!=null&&!days.includes(V.day))V.day=null;if(V.day==null&&now&&days.includes(now.day))V.day=now.day;
+ $('days').style.display=V.view==='list'&&days.length>1?'':'none';
+ $('days').innerHTML=`<button data-d="" class="${V.day==null?'on':''}">ทุกวัน</button>`+days.map(d=>`<button data-d="${d}" class="${V.day===d?'on':''}">${esc(dayLbl(d))}</button>`).join('');
+ const ctx={T,ms,num:SCH.numbers(ms),now,dur:+c.sDur||30,edit:false};
+ $('out').innerHTML=V.view==='list'?SCH.listHTML(V.day==null?cm:cm.filter(m=>(m.day??0)===V.day),ctx,dayLbl):V.view==='table'?SCH.tableHTML(teams,ms,V.cat):SCH.bracketHTML(ms,V.cat,ctx);
+ const lv=$('out').querySelector('.mc.live');if(lv&&!render.scrolled){render.scrolled=1;lv.scrollIntoView({block:'center'})}
+}
+$('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){V.cat=b.dataset.c;V.day=null;render()}};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-v]');if(b){V.view=b.dataset.v;render()}};
+$('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b){V.day=b.dataset.d===''?null:+b.dataset.d;render()}};
+setInterval(render,60000);
+const fail=t=>{$('out').innerHTML=`<p class="msg">${t}</p>`;$('sub').textContent=''};
+if(!cfg)fail('ยังไม่ได้ตั้งค่าระบบออนไลน์');
+else try{
+ const V0='https://www.gstatic.com/firebasejs/10.12.2/';
+ const [A,F]=await Promise.all([import(V0+'firebase-app.js'),import(V0+'firebase-firestore.js')]);
+ const db=F.getFirestore(A.initializeApp(cfg));if(cfg.emulatorHost)F.connectFirestoreEmulator(db,cfg.emulatorHost,8080);
+ const err=e=>{console.warn(e);fail(e?.code==='permission-denied'?'ยังเปิดดูตารางแข่งไม่ได้ (ผู้ดูแลต้องเปิดสิทธิ์ให้ผู้ชมใน Firebase Rules)':'เชื่อมต่อไม่ได้ ลองรีเฟรชอีกครั้ง')};
+ F.onSnapshot(F.doc(db,'events',ev),s=>{D.comp=s.data()?.comp||null;ready|=1;render()},err);
+ const col=(c,bit)=>F.onSnapshot(F.collection(db,'events',ev,c),q=>{q.docChanges().forEach(ch=>{if(ch.type==='removed')delete D[c][ch.doc.id];else D[c][ch.doc.id]=ch.doc.data()});ready|=bit;render()},err);
+ col('teams',2);col('matches',0);
+}catch(e){console.warn(e);fail('โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วรีเฟรช')}
+</script>
+</body>
+</html>

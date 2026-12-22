@@ -1,0 +1,31 @@
+/* ตารางแข่ง (ใช้ร่วมกัน) */
+.mc{background:#fff;border:1px solid #dde3ee;border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 2px #0a142810}
+.mc[data-m]{cursor:pointer}.mc[data-m]:active{transform:scale(.99)}
+.mc.done{background:#fbfcfe}
+.mc.live{border:2px solid #c4f82a;box-shadow:0 0 0 3px #c4f82a55}
+.mc.bye{opacity:.75;border-style:dashed}
+.mh{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font:500 13px Kanit,sans-serif;color:#5b6780}
+.mh b{color:#0a1428}.mh .rn{margin-left:auto;color:#0a1428;background:#eef1f6;border-radius:99px;padding:1px 9px}
+.mh .lv{background:#c4f82a;color:#0a1428;border-radius:99px;padding:1px 9px;font-weight:700;animation:lvp 1.4s infinite}
+@keyframes lvp{50%{opacity:.55}}
+.mt{display:flex;align-items:center;gap:8px;margin-top:6px}
+.mt .tn{flex:1;min-width:0;font:600 16px Kanit,sans-serif;color:#0a1428;overflow-wrap:anywhere}
+.mt .tn.r{text-align:right}.mt .tn.w{color:#127a3c}.mt .tn.w::after{content:' ✓'}.mt .tn.r.w::after{content:''}.mt .tn.r.w::before{content:'✓ '}
+.mt .sc{flex:none;min-width:74px;text-align:center;background:#0a1428;color:#fff;border-radius:10px;padding:4px 8px;font:800 20px Kanit,sans-serif;font-style:italic}
+.mt .sc i{opacity:.5;margin:0 4px}
+.mc.done .sc{background:#0a1428;color:#c4f82a}
+.tbd{color:#8d9ab3;font-weight:400}
+.dh{margin:16px 0 4px;font:700 16px Kanit,sans-serif;color:#0a1428}
+.stt h3{margin:14px 0 6px;font:800 17px Kanit,sans-serif;font-style:italic}
+table.st{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font:500 14px Kanit,sans-serif}
+table.st th{background:#0a1428;color:#fff;font-weight:500;padding:7px 4px;font-size:12.5px}
+table.st td{text-align:center;padding:8px 4px;border-top:1px solid #eef1f6}
+table.st .l{text-align:left}table.st .hw{background:#c4f82a33}table.st th.hw{background:#a6dc00;color:#0a1428}
+table.st tr.out td{opacity:.55}.xo{color:#c62828}
+.rk{display:inline-block;min-width:24px;border-radius:8px;background:#eef1f6;font-weight:700}
+.rk.r1{background:#c4f82a}.rk.r2{background:#dfe9b8}
+.br{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.bc{flex:0 0 min(300px,85%)}.bc h3{margin:6px 0;font:700 15px Kanit,sans-serif}
+.champ{background:linear-gradient(135deg,#0a1428,#1d3160);color:#fff;border-radius:14px;padding:14px;font:600 18px Kanit,sans-serif;text-align:center;margin:8px 0}
+.champ b{color:#c4f82a}
+.small{font-size:12.5px}

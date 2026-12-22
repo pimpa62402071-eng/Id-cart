@@ -1,6 +1,6 @@
 // แคชตัวแอปและตัวอ่านบัตร เพื่อให้เปิดได้แม้ไม่มีอินเทอร์เน็ต (หลังเปิดครั้งแรกแล้ว)
-const CACHE = 'idcheck-v17';
-const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './firebase-config.js'];
+const CACHE = 'idcheck-v18';
+const APP = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './firebase-config.js', './sched.js', './sched.css', './schedule.html'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting()));
 });
