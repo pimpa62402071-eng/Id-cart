@@ -241,6 +241,13 @@ details.dt{border:0;border-radius:16px;padding:12px 14px;margin:0 0 10px;box-sha
 .minfo{display:flex;align-items:center;gap:8px;justify-content:space-between;color:var(--mute);margin:2px 0 4px}.minfo span{flex:1}
 .medit{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;margin:8px 0}.medit[open]{padding-bottom:12px;border-color:var(--navy)}
 .medit summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:600 15px Kanit,sans-serif;color:var(--navy)}
+.exs{background:#fff;color:#0a1428;width:760px;padding:18px;font:400 14px Kanit,sans-serif}
+.exs .exh{background:#0a1428;color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:10px;border-bottom:4px solid #c4f82a}.exs .exh b{display:block;font:800 22px Kanit,sans-serif;font-style:italic}.exs .exh span{color:#c4f82a;font:600 16px Kanit,sans-serif}
+.exs h3{font:800 18px Kanit,sans-serif;font-style:italic;margin:14px 0 6px;border-left:6px solid #c4f82a;padding-left:8px}
+.exs table{width:100%;border-collapse:collapse}.exs th{background:#0a1428;color:#fff;font-weight:500;padding:6px 4px;font-size:13px;text-align:center}
+.exs td{border-bottom:1px solid #dde3ee;padding:7px 4px;text-align:center;vertical-align:middle}.exs td.ta{text-align:right;width:28%}.exs td.tb{text-align:left;width:28%}
+.exs td.sc{font:800 18px Kanit,sans-serif;white-space:nowrap}.exs .wn{font-weight:700;color:#127a3c}.exs .rn{font-size:12px;color:#5b6780}.exs .tbd{color:#8d9ab3}
+.exs tr:nth-child(even) td{background:#f6f8fb}.exs .ft{margin-top:10px;font-size:12px;color:#5b6780;text-align:right}
 .grpl{display:grid;grid-template-columns:1fr 92px;gap:6px 10px;align-items:center;margin:8px 0}.grpl select{min-height:40px}
 #sAdm summary{cursor:pointer;font:700 17px Kanit,sans-serif;min-height:44px;display:flex;align-items:center}
 #sAdm h3{margin:16px 0 4px;font:700 15px Kanit,sans-serif}
@@ -415,6 +422,12 @@ nav button span{white-space:nowrap}
   <div class="row"><button id="sAdd">+ เพิ่มคู่เอง</button><button class="danger" id="sClear">ลบตารางของรุ่นนี้</button></div>
   <p class="mute small">กดที่การ์ดคู่แข่งขันเพื่อกรอกผล หรือแก้เวลา สนาม และทีม · รอบน็อกเอาต์ ผู้ชนะจะถูกส่งไปคู่ถัดไปเอง</p>
  </details>
+ <div class="card"><h2>ส่งออกผลการแข่ง + โปรแกรมวันถัดไป</h2>
+  <div class="grid"><label>ผลการแข่งของวัน<select id="sExDay"></select></label><label class="chk" style="display:flex;align-items:center;gap:8px;margin-top:22px"><input type="checkbox" id="sExNext" checked style="width:22px;height:22px;min-height:0"> แนบโปรแกรมวันถัดไป (ทีมไหนเจอทีมไหน)</label></div>
+  <div class="row"><button class="pri" id="sExImg">🖼 รูปภาพ (ส่ง LINE)</button><button id="sExPdf">PDF</button><button id="sExTxt">📋 คัดลอกเป็นข้อความ</button></div>
+  <div id="sExBox"></div>
+  <div class="scroll" style="overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:12px"><div id="sExOut"></div></div>
+ </div>
  <div class="card"><h2>ลิงก์สำหรับผู้ชม</h2><p>ผู้ปกครอง โค้ช และผู้ชม เปิดดูตารางแข่ง ผล และอันดับได้ <b>โดยไม่ต้องเข้าสู่ระบบ</b> (ไม่เห็นรายชื่อหรือข้อมูลนักกีฬา)</p><div id="sLink"></div></div>
 </section>
 
@@ -1114,7 +1127,7 @@ function place(list,day){const {courts,dur}=sCfg();let t=nextFree(day),prev=new 
   if(!pick.length)pick.push(pend[0]);
   pick.forEach((m,i)=>{m.day=day;m.time=SCH.fromMin(t);m.court=i+1});pend=pend.filter(m=>!pick.includes(m));prev=used;t+=dur}
  return t}
-function renderSched(){if(mDraw&&$('mEd').classList.contains('on'))mDraw();
+function renderSched(){try{renderEx()}catch(e){console.warn(e)}if(mDraw&&$('mEd').classList.contains('on'))mDraw();
  const cs=cats(),v=$('sCat').value;$('sCat').innerHTML=(cs.length>1?'<option value="*">ทุกรุ่น</option>':'')+cs.map(c=>`<option value="${esc(c)}">${esc(c||'ทั่วไป (ไม่ระบุรุ่น)')}</option>`).join('');
  if([...$('sCat').options].some(o=>o.value===v))$('sCat').value=v;
  dayOpts('sDay','ทุกวัน',false);dayOpts('sGenDay');
@@ -1209,6 +1222,48 @@ $('sFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.va
   if(r.no)m.no=r.no;if(r.sa!=null){m.sa=r.sa;m.sb=r.sb}
   MS().push(m);n++}
  SCH.resolve(MS());save();sView='list';$('sDay').value='';renderAll();toast(`นำเข้าตารางแข่งแล้ว ${n} คู่`)};
+
+// ---- ส่งออกผลการแข่ง + โปรแกรมวันถัดไป
+const sideTxt=(m,s)=>m[s]!=null&&team(m[s])?team(m[s]).name:(SCH.srcTxt(m['src'+s.toUpperCase()])||'รอทีม');
+const evTxt=(m,s)=>(m.ev||[]).filter(e=>e.s===s).map(e=>(e.c==='r'?'🟥':'🟨')+(e.no||'')).join(' ')||((+m['y'+s]?'🟨'+m['y'+s]+' ':'')+(+m['r'+s]?'🟥'+m['r'+s]:'')).trim();
+const dayMs=d=>SCH.sortM(MS().filter(m=>m.day===d&&!SCH.bye(m)));
+function exDefault(){const i=[...Array(+S.comp.days||0).keys()].find(i=>dayDate(i)===today());if(i!=null)return i;let last=0;for(const m of MS())if(SCH.done(m))last=Math.max(last,m.day||0);return last}
+function exHTML(d,next){const num=SCH.numbers(MS()),ms=dayMs(d),nx=next&&d+1<(+S.comp.days||0)?dayMs(d+1):[];
+ const rn=m=>esc([m.cat,SCH.rname(m)].filter(Boolean).join(' · '));
+ const tn=(m,s)=>{const t=m[s]!=null&&team(m[s]);return t?esc(t.name):`<span class="tbd">${esc(sideTxt(m,s))}</span>`};
+ const res=ms.map(m=>{const w=SCH.win(m),d_=SCH.done(m);return `<tr><td>${num[m.id]||''}</td><td>${esc(m.time||'')}</td><td>${m.court||''}</td><td class="rn">${rn(m)}</td>
+  <td class="ta ${d_&&w===m.a?'wn':''}">${tn(m,'a')}<div class="rn">${esc(evTxt(m,'a'))}</div></td><td class="sc">${SCH.has(m)?esc(m.sa)+' – '+esc(m.sb):'–'}${d_&&+m.sa===+m.sb&&w?'<div class="rn">ชนะ: '+esc(team(w)?.name||'')+'</div>':''}${m.live?'<div class="rn">กำลังแข่ง</div>':''}</td><td class="tb ${d_&&w===m.b?'wn':''}">${tn(m,'b')}<div class="rn">${esc(evTxt(m,'b'))}</div></td></tr>`}).join('');
+ const fx=nx.map(m=>`<tr><td>${num[m.id]||''}</td><td>${esc(m.time||'')}</td><td>${m.court||''}</td><td class="rn">${rn(m)}</td><td class="ta">${tn(m,'a')}</td><td class="sc">VS</td><td class="tb">${tn(m,'b')}</td></tr>`).join('');
+ const hd='<tr><th>คู่ที่</th><th>เวลา</th><th>สนาม</th><th>รุ่น / รอบ</th><th>ทีม</th><th>ผล</th><th>ทีม</th></tr>';
+ return `<div class="exs"><div class="exh"><b>${esc(S.comp.name||'ผลการแข่งขัน')}</b><span>ผลการแข่งขัน ${esc(dayLbl(d))}</span></div>
+ ${ms.length?`<table>${hd}${res}</table>`:'<p>ไม่มีคู่แข่งในวันนี้</p>'}
+ ${nx.length?`<h3>โปรแกรมการแข่งขัน ${esc(dayLbl(d+1))}</h3><table>${hd.replace('<th>ผล</th>','<th></th>')}${fx}</table>`:''}
+ <div class="ft">ผู้ชนะตัวหนาสีเขียว · 🟨 ใบเหลือง 🟥 ใบแดง (ตัวเลข = เบอร์เสื้อ) · ข้อมูล ณ ${new Date().toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'})} น.</div></div>`}
+function exText(d,next){const num=SCH.numbers(MS()),ms=dayMs(d),nx=next&&d+1<(+S.comp.days||0)?dayMs(d+1):[];
+ const L=[...(S.comp.name?[`⚽ ${S.comp.name}`]:[]),`📋 ผลการแข่งขัน ${dayLbl(d)}`];
+ for(const m of ms){const w=SCH.win(m),c=[evTxt(m,'a'),evTxt(m,'b')].some(Boolean)?`  (${evTxt(m,'a')||'-'} / ${evTxt(m,'b')||'-'})`:'';
+  L.push(`คู่ ${num[m.id]||''} ${m.cat||''}${SCH.rname(m)?' '+SCH.rname(m):''}: ${sideTxt(m,'a')}${SCH.done(m)&&w===m.a?' ✅':''} ${SCH.has(m)?m.sa+'-'+m.sb:'vs'} ${sideTxt(m,'b')}${SCH.done(m)&&w===m.b?' ✅':''}${c}`)}
+ if(nx.length){L.push('',`📅 โปรแกรม ${dayLbl(d+1)}`);for(const m of nx)L.push(`${m.time||''} สนาม ${m.court||'-'} คู่ ${num[m.id]||''} ${m.cat||''}${SCH.rname(m)?' '+SCH.rname(m):''}: ${sideTxt(m,'a')} vs ${sideTxt(m,'b')}`)}
+ return L.join('\n')}
+function renderEx(){const v=$('sExDay').value;dayOpts('sExDay',null,false);$('sExDay').value=v!==''&&[...$('sExDay').options].some(o=>o.value===v)?v:exDefault();
+ $('sExOut').innerHTML=exHTML(+$('sExDay').value,$('sExNext').checked)}
+$('sExDay').onchange=$('sExNext').onchange=()=>{$('sExBox').innerHTML='';renderEx()};
+async function exCanvas(){await loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');renderEx();
+ return html2canvas($('sExOut').firstElementChild,{scale:2,backgroundColor:'#ffffff',windowWidth:800})}
+const exName=()=>safeName(`ผลการแข่ง ${dayLbl(+$('sExDay').value)}${$('sExNext').checked?' และโปรแกรมวันถัดไป':''}`);
+async function exOut(file){const box=$('sExBox');
+ if(navigator.canShare&&navigator.canShare({files:[file]})){box.innerHTML=`<div class="row"><button class="pri" id="sExShare">แชร์ ${esc(file.name)}</button><button id="sExDl">ดาวน์โหลด</button></div>`;
+  $('sExShare').onclick=()=>navigator.share({files:[file],title:file.name}).catch(e=>{if(e.name!=='AbortError')toast('แชร์ไม่สำเร็จ ลองกดดาวน์โหลด')});}
+ else box.innerHTML=`<div class="row"><button class="pri" id="sExDl">ดาวน์โหลด ${esc(file.name)}</button></div>`;
+ $('sExDl').onclick=()=>download(file.name,file,file.type)}
+$('sExImg').onclick=async()=>{const b=$('sExImg');b.disabled=true;$('sExBox').innerHTML='<p class="mute">กำลังสร้างรูป…</p>';
+ try{const cv=await exCanvas();const blob=await new Promise(r=>cv.toBlob(r,'image/png'));await exOut(new File([blob],exName()+'.png',{type:'image/png'}))}
+ catch(e){$('sExBox').innerHTML='<div class="msg bad">สร้างรูปไม่สำเร็จ ต้องต่ออินเทอร์เน็ตครั้งแรก</div>'}b.disabled=false};
+$('sExPdf').onclick=async()=>{const b=$('sExPdf');b.disabled=true;$('sExBox').innerHTML='<p class="mute">กำลังสร้าง PDF…</p>';
+ try{await loadJs('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');await loadJs('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');renderEx();
+  const blob=await teamPdf($('sExOut').firstElementChild,false);await exOut(new File([blob],exName()+'.pdf',{type:'application/pdf'}))}
+ catch(e){$('sExBox').innerHTML='<div class="msg bad">สร้าง PDF ไม่สำเร็จ ต้องต่ออินเทอร์เน็ตครั้งแรก</div>'}b.disabled=false};
+$('sExTxt').onclick=async()=>{const t=exText(+$('sExDay').value,$('sExNext').checked);try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว วางในแชท LINE ได้เลย')}catch(e){$('sExBox').innerHTML=`<textarea style="width:100%;height:220px;font:14px Kanit,sans-serif">${esc(t)}</textarea><p class="mute">กดค้างที่ข้อความเพื่อคัดลอก</p>`}};
 $('sAdd').onclick=()=>{const k=admCat(),day=+$('sGenDay').value||0,m={id:uid(),cat:k,stage:'g',grp:'',day,time:SCH.fromMin(nextFree(day)),court:1,a:null,b:null};MS().push(m);save();renderSched();openMatch(m.id,true)};
 $('sClear').onclick=async()=>{const k=admCat(),n=MS().filter(m=>m.cat===k).length;if(!n)return toast('รุ่นนี้ยังไม่มีตาราง');
  if(await ask(`ลบตารางแข่งและผลทั้งหมดของรุ่น "${k||'ทั่วไป'}" (${n} คู่)?`)){S.matches=MS().filter(m=>m.cat!==k);save();renderAll();toast('ลบตารางแล้ว')}};
