@@ -32,6 +32,7 @@ footer{text-align:center;margin-top:24px;font-size:13px}footer a{color:#5b6780}
 <body>
 <header><div class="brand">▶ LIVE · ตารางแข่งขัน</div><h1 id="title">ตารางแข่งขัน</h1><p id="sub">กำลังโหลด…</p></header>
 <main>
+ <div id="hero"></div>
  <div class="bar"><div class="chips" id="cats"></div><div class="tabs" id="tabs"><button data-v="list" class="on">คู่แข่งขัน</button><button data-v="table">ตารางคะแนน</button><button data-v="ko">น็อกเอาต์</button></div><div class="chips" id="days"></div></div>
  <div id="out"><p class="msg mute">กำลังโหลดตารางแข่ง…</p></div>
  <footer><p class="mute">อัปเดตอัตโนมัติเมื่อเจ้าหน้าที่บันทึกผล</p><a href="./">สำหรับเจ้าหน้าที่ →</a></footer>
@@ -63,13 +64,13 @@ function render(){
  $('days').style.display=V.view==='list'&&days.length>1?'':'none';
  $('days').innerHTML=`<button data-d="" class="${V.day==null?'on':''}">ทุกวัน</button>`+days.map(d=>`<button data-d="${d}" class="${V.day===d?'on':''}">${esc(dayLbl(d))}</button>`).join('');
  const ctx={T,ms,num:SCH.numbers(ms),now,dur:+c.sDur||30,edit:false};
+ $('hero').innerHTML=SCH.heroHTML(ms,{...ctx,showCat:true});
  $('out').innerHTML=V.view==='list'?SCH.listHTML(V.day==null?cm:cm.filter(m=>(m.day??0)===V.day),ctx,dayLbl):V.view==='table'?SCH.tableHTML(teams,ms,V.cat):SCH.bracketHTML(ms,V.cat,ctx);
- const lv=$('out').querySelector('.mc.live');if(lv&&!render.scrolled){render.scrolled=1;lv.scrollIntoView({block:'center'})}
-}
+ }
 $('cats').onclick=e=>{const b=e.target.closest('[data-c]');if(b){V.cat=b.dataset.c;V.day=null;render()}};
 $('tabs').onclick=e=>{const b=e.target.closest('[data-v]');if(b){V.view=b.dataset.v;render()}};
 $('days').onclick=e=>{const b=e.target.closest('[data-d]');if(b){V.day=b.dataset.d===''?null:+b.dataset.d;render()}};
-setInterval(render,60000);
+setInterval(render,30000);
 const fail=t=>{$('out').innerHTML=`<p class="msg">${t}</p>`;$('sub').textContent=''};
 if(!cfg)fail('ยังไม่ได้ตั้งค่าระบบออนไลน์');
 else try{

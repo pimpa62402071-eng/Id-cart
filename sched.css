@@ -29,3 +29,22 @@ table.st tr.out td{opacity:.55}.xo{color:#c62828}
 .champ{background:linear-gradient(135deg,#0a1428,#1d3160);color:#fff;border-radius:14px;padding:14px;font:600 18px Kanit,sans-serif;text-align:center;margin:8px 0}
 .champ b{color:#c4f82a}
 .small{font-size:12.5px}
+/* ใบเหลือง ใบแดง */
+.yc,.rc{display:inline-block;min-width:13px;height:17px;border-radius:3px;font:700 11px/17px Kanit,sans-serif;text-align:center;color:#0a1428;padding:0 2px;vertical-align:middle;box-shadow:0 1px 2px #0003}
+.yc{background:#ffd60a}.rc{background:#e5383b;color:#fff}
+.cds{display:inline-flex;gap:3px;margin:0 5px;vertical-align:middle}
+.mh .ft{color:#127a3c;font-weight:600}
+.mt .sc.on{background:#c4f82a;color:#0a1428;animation:lvp 1.4s infinite}
+/* แผงคู่ที่กำลังแข่ง */
+.hero2{background:linear-gradient(135deg,#0a1428,#1d3160);color:#fff;border-radius:18px;padding:12px;margin:8px 0 12px;box-shadow:0 6px 18px #0a142833}
+.hero2.on{border:2px solid #c4f82a}
+.h2t{font:800 15px Kanit,sans-serif;font-style:italic;color:#c4f82a;text-align:center;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:8px}
+.h2t .dot{width:10px;height:10px;border-radius:50%;background:#ff3b3b;box-shadow:0 0 0 4px #ff3b3b44;animation:lvp 1s infinite}
+.h2g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px}
+.hm{background:#ffffff10;border-radius:14px;padding:10px 8px 12px;text-align:center}.hm[data-m]{cursor:pointer}
+.hmh{font:500 12.5px Kanit,sans-serif;color:#b8c3d9}.hmh .mn{color:#c4f82a;margin-left:4px}
+.hmr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin-top:6px}
+.ht{font:700 18px/1.2 Kanit,sans-serif;overflow-wrap:anywhere}.ht .cds{display:flex;justify-content:center;margin-top:4px;min-height:17px}
+.ht .tbd{color:#8d9ab3}
+.hs{font:800 44px/1 Kanit,sans-serif;font-style:italic;color:#c4f82a;white-space:nowrap}.hs i{opacity:.5;margin:0 4px;font-size:32px}
+.hero2:not(.on) .hs{color:#fff;font-size:30px}

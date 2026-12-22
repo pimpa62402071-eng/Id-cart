@@ -4,7 +4,12 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const catOf=t=>(t&&t.cat)||'';
 const toMin=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(s||'');return m?+m[1]*60+ +m[2]:null};
 const fromMin=n=>`${String(Math.floor(n/60)%24).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
-const done=m=>m.sa!=null&&m.sb!=null&&m.sa!==''&&m.sb!=='';
+const has=m=>m.sa!=null&&m.sb!=null&&m.sa!==''&&m.sb!=='';
+// จบแล้ว = มีสกอร์และไม่ได้อยู่ระหว่างแข่ง (m.live)
+const done=m=>has(m)&&!m.live;
+// กำลังแข่ง = กรรมการกดเริ่มแล้ว หรืออยู่ในช่วงเวลาแข่งตามตารางและยังไม่จบ
+const isLive=(m,now,dur)=>!done(m)&&!bye(m)&&m.a!=null&&m.b!=null&&(!!m.live||!!now&&m.day===now.day&&toMin(m.time)!=null&&now.min>=toMin(m.time)&&now.min<toMin(m.time)+(dur||30));
+const cardsHTML=(m,s)=>{const y=+m['y'+s]||0,r=+m['r'+s]||0;return (y?`<span class="yc" title="ใบเหลือง">${y}</span>`:'')+(r?`<span class="rc" title="ใบแดง">${r}</span>`:'')};
 const bye=m=>m.stage==='k'&&m.rnd===m.r0&&(m.a==null)!==(m.b==null);
 function win(m){
  if(bye(m))return m.a??m.b;
@@ -19,11 +24,12 @@ const sortM=ms=>[...ms].sort((x,y)=>(x.day??0)-(y.day??0)||(toMin(x.time)??9999)
 function numbers(ms){const n={};let i=0;for(const m of sortM(ms))if(!bye(m))n[m.id]=++i;return n}
 const groups=(teams,cat)=>[...new Set(teams.filter(t=>catOf(t)===cat&&t.grp).map(t=>t.grp))].sort();
 function standings(teams,ms,cat,grp){
- const rows={};teams.filter(t=>catOf(t)===cat&&t.grp===grp).forEach(t=>rows[t.id]={t,P:0,W:0,D:0,L:0,F:0,A:0});
+ const rows={};teams.filter(t=>catOf(t)===cat&&t.grp===grp).forEach(t=>rows[t.id]={t,P:0,W:0,D:0,L:0,F:0,A:0,Y:0,Rd:0});
+ for(const m of ms){if(m.cat!==cat)continue;for(const s of ['a','b']){const r=rows[m[s]];if(r){r.Y+=+m['y'+s]||0;r.Rd+=+m['r'+s]||0}}}
  for(const m of ms){if(m.stage!=='g'||m.cat!==cat||m.grp!==grp||!done(m))continue;const a=rows[m.a],b=rows[m.b];if(!a||!b)continue;
   const sa=+m.sa,sb=+m.sb;a.P++;b.P++;a.F+=sa;a.A+=sb;b.F+=sb;b.A+=sa;
   if(sa>sb){a.W++;b.L++}else if(sb>sa){b.W++;a.L++}else{a.D++;b.D++}}
- return Object.values(rows).sort((x,y)=>y.W-x.W||(y.F-y.A)-(x.F-x.A)||y.F-x.F||x.L-y.L||String(x.t.name).localeCompare(String(y.t.name),'th'));
+ return Object.values(rows).sort((x,y)=>y.W-x.W||(y.F-y.A)-(x.F-x.A)||y.F-x.F||(x.Rd*3+x.Y)-(y.Rd*3+y.Y)||x.L-y.L||String(x.t.name).localeCompare(String(y.t.name),'th'));
 }
 // จัดคู่พบกันหมด (circle method) คืนค่าเป็นรายการรอบ แต่ละรอบเป็นรายการคู่ [a,b]
 function roundRobin(ids){const a=[...ids];if(a.length<2)return [];if(a.length%2)a.push(null);const n=a.length,rs=[];
@@ -55,24 +61,34 @@ function side(m,s,ctx){const id=m[s];if(id!=null)return name(ctx.T,id);
   if(pv)return `<i class="tbd">ผู้ชนะ${ctx.num[pv.id]?' คู่ที่ '+ctx.num[pv.id]:''}</i>`}
  return '<i class="tbd">รอทีม</i>'}
 function card(m,ctx){
- const w=win(m),d=done(m),n=ctx.num[m.id],live=!d&&ctx.now&&m.day===ctx.now.day&&toMin(m.time)!=null&&ctx.now.min>=toMin(m.time)&&ctx.now.min<toMin(m.time)+(ctx.dur||30);
+ const w=win(m),d=done(m),h=has(m),n=ctx.num[m.id],live=isLive(m,ctx.now,ctx.dur);
  if(bye(m))return `<div class="mc bye"><div class="mh"><span>${esc(rname(m))}</span></div><div class="mt"><b>${side(m,m.a!=null?'a':'b',ctx)}</b> <span class="mute">ผ่านเข้ารอบอัตโนมัติ (บาย)</span></div></div>`;
- const sc=s=>d?esc(m['s'+s]):'–',pk=d&&+m.sa===+m.sb&&w?' <small>(ตัดสินผู้ชนะ)</small>':'';
+ const sc=s=>h?esc(m['s'+s]):'–',pk=d&&+m.sa===+m.sb&&w?' <small>(ตัดสินผู้ชนะ)</small>':'';
  return `<div class="mc ${d?'done':''} ${live?'live':''}" ${ctx.edit?`data-m="${esc(m.id)}" role="button" tabindex="0"`:''}>
- <div class="mh">${n?`<b>คู่ที่ ${n}</b>`:''}${m.time?`<span>${esc(m.time)} น.</span>`:''}${m.court?`<span>สนาม ${esc(m.court)}</span>`:''}<span class="rn">${esc(rname(m))}${ctx.showCat&&m.cat?' · '+esc(m.cat):''}</span>${live?'<span class="lv">กำลังแข่ง</span>':''}</div>
- <div class="mt"><span class="tn ${d&&w===m.a?'w':''}">${side(m,'a',ctx)}</span><span class="sc">${sc('a')}<i>:</i>${sc('b')}</span><span class="tn r ${d&&w===m.b?'w':''}">${side(m,'b',ctx)}</span></div>${pk}</div>`}
+ <div class="mh">${n?`<b>คู่ที่ ${n}</b>`:''}${m.time?`<span>${esc(m.time)} น.</span>`:''}${m.court?`<span>สนาม ${esc(m.court)}</span>`:''}<span class="rn">${esc(rname(m))}${ctx.showCat&&m.cat?' · '+esc(m.cat):''}</span>${live?'<span class="lv">● LIVE</span>':d?'<span class="ft">จบแล้ว</span>':''}</div>
+ <div class="mt"><span class="tn ${d&&w===m.a?'w':''}">${side(m,'a',ctx)}<span class="cds">${cardsHTML(m,'a')}</span></span><span class="sc ${live&&h?'on':''}">${sc('a')}<i>:</i>${sc('b')}</span><span class="tn r ${d&&w===m.b?'w':''}"><span class="cds">${cardsHTML(m,'b')}</span>${side(m,'b',ctx)}</span></div>${pk}</div>`}
+// แผงใหญ่ด้านบน: คู่ที่กำลังแข่ง (ถ้าไม่มี แสดงคู่ถัดไป)
+function heroHTML(ms,ctx){
+ const lv=sortM(ms.filter(m=>isLive(m,ctx.now,ctx.dur)));
+ let list=lv,title='กำลังแข่งขัน';
+ if(!lv.length){if(!ctx.now)return '';const nx=sortM(ms.filter(m=>!done(m)&&!bye(m)&&m.day===ctx.now.day&&toMin(m.time)!=null&&toMin(m.time)>ctx.now.min));
+  if(!nx.length)return '';const t=nx[0].time;list=nx.filter(m=>m.time===t);title='คู่ถัดไป · '+esc(t)+' น.'}
+ const mins=m=>m.live&&m.t0?Math.max(0,Math.floor((Date.now()-Date.parse(m.t0))/60000))+"'":'';
+ return `<div class="hero2 ${lv.length?'on':''}"><div class="h2t">${lv.length?'<span class="dot"></span>':''}${title}</div><div class="h2g">${list.map(m=>`<div class="hm" ${ctx.edit?`data-m="${esc(m.id)}" role="button" tabindex="0"`:''}>
+ <div class="hmh">${m.court?`สนาม ${esc(m.court)}`:''}${ctx.num[m.id]?` · คู่ที่ ${ctx.num[m.id]}`:''} · ${esc(rname(m))}${m.cat?' · '+esc(m.cat):''}${lv.length&&mins(m)?` <b class="mn">${mins(m)}</b>`:''}</div>
+ <div class="hmr"><div class="ht">${side(m,'a',ctx)}<div class="cds">${cardsHTML(m,'a')}</div></div><div class="hs">${has(m)?esc(m.sa):lv.length?'0':'–'}<i>:</i>${has(m)?esc(m.sb):lv.length?'0':'–'}</div><div class="ht">${side(m,'b',ctx)}<div class="cds">${cardsHTML(m,'b')}</div></div></div></div>`).join('')}</div></div>`}
 function listHTML(ms,ctx,dayLabel){
  const out=[];let cur=null;for(const m of sortM(ms)){if(m.day!==cur){cur=m.day;out.push(`<h3 class="dh">${esc(dayLabel(cur))}</h3>`)}out.push(card(m,ctx))}
  return out.join('')||'<p class="mute">ยังไม่มีตารางแข่ง</p>'}
 function tableHTML(teams,ms,cat){
  const gs=groups(teams,cat);if(!gs.length)return '<p class="mute">ยังไม่ได้แบ่งสาย</p>';
- return gs.map(g=>`<div class="stt"><h3>สาย ${esc(g)}</h3><table class="st"><thead><tr><th>#</th><th class="l">ทีม</th><th title="แข่ง">แข่ง</th><th class="hw" title="ชนะ">ชนะ</th><th title="เสมอ">เสมอ</th><th title="แพ้">แพ้</th><th title="ได้-เสีย">ได้-เสีย</th></tr></thead><tbody>${
-  standings(teams,ms,cat,g).map((r,i)=>`<tr class="${r.t.out?'out':''}"><td><span class="rk r${i+1}">${i+1}</span></td><td class="l"><b>${esc(r.t.name)}</b>${r.t.out?' <small class="xo">ตกรอบ</small>':''}</td><td>${r.P}</td><td class="hw"><b>${r.W}</b></td><td>${r.D}</td><td>${r.L}</td><td>${r.F}-${r.A}</td></tr>`).join('')}</tbody></table></div>`).join('')+
- '<p class="mute small">เรียงอันดับตามจำนวนครั้งที่ชนะ ถ้าเท่ากันดูผลต่างประตู/แต้ม แล้วดูแต้มที่ทำได้</p>'}
+ return gs.map(g=>`<div class="stt"><h3>สาย ${esc(g)}</h3><table class="st"><thead><tr><th>#</th><th class="l">ทีม</th><th title="แข่ง">แข่ง</th><th class="hw" title="ชนะ">ชนะ</th><th title="เสมอ">เสมอ</th><th title="แพ้">แพ้</th><th title="ได้-เสีย">ได้-เสีย</th><th title="ใบเหลือง"><span class="yc"></span></th><th title="ใบแดง"><span class="rc"></span></th></tr></thead><tbody>${
+  standings(teams,ms,cat,g).map((r,i)=>`<tr class="${r.t.out?'out':''}"><td><span class="rk r${i+1}">${i+1}</span></td><td class="l"><b>${esc(r.t.name)}</b>${r.t.out?' <small class="xo">ตกรอบ</small>':''}</td><td>${r.P}</td><td class="hw"><b>${r.W}</b></td><td>${r.D}</td><td>${r.L}</td><td>${r.F}-${r.A}</td><td>${r.Y||''}</td><td>${r.Rd||''}</td></tr>`).join('')}</tbody></table></div>`).join('')+
+ '<p class="mute small">เรียงอันดับตามจำนวนครั้งที่ชนะ ถ้าเท่ากันดูผลต่างประตู/แต้ม แล้วดูแต้มที่ทำได้ แล้วดูใบเหลือง/แดงที่น้อยกว่า · <span class="yc"></span> ใบเหลือง <span class="rc"></span> ใบแดง (รวมทุกนัด)</p>'}
 function bracketHTML(ms,cat,ctx){
  const ko=ms.filter(m=>m.stage==='k'&&m.cat===cat);if(!ko.length)return '<p class="mute">ยังไม่มีรอบน็อกเอาต์</p>';
  const rs=[...new Set(ko.map(m=>m.rnd))].sort((a,b)=>b-a);
  const champ=ko.find(m=>m.rnd===2),cw=champ&&win(champ);
  return `${cw!=null?`<div class="champ">🏆 แชมป์: <b>${name(ctx.T,cw)}</b></div>`:''}<div class="br">${rs.map(r=>`<div class="bc"><h3>${koName(r)}</h3>${ko.filter(m=>m.rnd===r).sort((a,b)=>a.slot-b.slot).map(m=>card(m,ctx)).join('')}</div>`).join('')}</div>`}
-window.SCH={esc,catOf,toMin,fromMin,done,bye,win,lose,koName,rname,sortM,numbers,groups,standings,roundRobin,propagate,koPairs,card,listHTML,tableHTML,bracketHTML};
+window.SCH={esc,catOf,toMin,fromMin,has,isLive,heroHTML,done,bye,win,lose,koName,rname,sortM,numbers,groups,standings,roundRobin,propagate,koPairs,card,listHTML,tableHTML,bracketHTML};
 })();
