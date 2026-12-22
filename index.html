@@ -232,6 +232,11 @@ details.dt{border:0;border-radius:16px;padding:12px 14px;margin:0 0 10px;box-sha
 .lvg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lvt{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}.lvt>b{display:block;font:700 16px Kanit,sans-serif;min-height:42px;overflow-wrap:anywhere}
 .ctl{display:flex;align-items:center;justify-content:center;gap:6px}.ctl button{min-width:44px;min-height:44px;padding:0;border-radius:12px;font:700 22px Kanit,sans-serif}
 .ctl.sc span{font:800 44px Kanit,sans-serif;font-style:italic;min-width:58px}.ctl.sc button[data-d="1"]{background:var(--navy);color:var(--lime);border-color:var(--navy);min-width:56px;min-height:56px;font-size:28px}
+.cdin{display:flex;gap:6px;margin-top:10px;align-items:center}.cdin input{width:64px;min-height:44px;text-align:center;font:700 18px Kanit,sans-serif;padding:4px}
+.cdin .by,.cdin .br2{flex:1;min-height:44px;border-radius:10px;border:0;padding:0;box-shadow:inset 0 -3px 0 #0002}.cdin .by{background:#ffd60a}.cdin .br2{background:#e5383b}
+.cdin .by::after{content:'เหลือง';font:700 14px Kanit,sans-serif;color:#0a1428}.cdin .br2::after{content:'แดง';font:700 14px Kanit,sans-serif;color:#fff}
+.cdl{margin-top:6px;text-align:left}.cde{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px dashed var(--line);font-size:14px}.cde small{flex:1;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cde button{min-width:36px;min-height:36px;padding:0;border-radius:8px;color:var(--bad)}
 .lvc{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:6px}.lvc .yc,.lvc .rc{width:16px;height:22px}.ctl.cd span{font:700 20px Kanit,sans-serif;min-width:24px}.ctl.cd button{min-width:40px;min-height:40px}
 .minfo{display:flex;align-items:center;gap:8px;justify-content:space-between;color:var(--mute);margin:2px 0 4px}.minfo span{flex:1}
 .medit{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:0 12px;margin:8px 0}.medit[open]{padding-bottom:12px;border-color:var(--navy)}
@@ -1227,21 +1232,35 @@ function openMatch(id,isNew){const m0=MS().find(x=>x.id===id);if(!m0)return;cons
  const commit=()=>{const m=cur();if(ko){SCH.propagate(MS(),m.cat);SCH.resolve(MS())}save();mDraw();renderSched()};
  const nm=(m,s)=>m[s]!=null&&team(m[s])?esc(team(m[s]).name):'<span class="mute">ยังไม่มีทีม</span>';
  const ctl=(k,v,lbl,cls)=>`<div class="ctl ${cls}"><button data-k="${k}" data-d="-1" aria-label="ลด${lbl}">−</button><span>${cls==='sc'?esc(v):(v||0)}</span><button data-k="${k}" data-d="1" aria-label="เพิ่ม${lbl}">+</button></div>`;
+ const cnVal={};
+ const plName=(tid,no)=>{const p=no&&S.players.find(x=>x.teamId===tid&&String(x.no||'').trim()===String(no));return p?esc(fullName(p)):''};
+ const minNow=m=>m.t0?Math.max(1,Math.floor((Date.now()-Date.parse(m.t0))/60000)+1):null;
+ const evList=(m,s)=>(m.ev||[]).map((e,i)=>e.s!==s?'':`<div class="cde"><span class="${e.c==='r'?'rc':'yc'}"></span><b>${e.no?'#'+esc(e.no):'ไม่ระบุเบอร์'}</b> <small>${plName(m[s],e.no)}${e.min?' · '+e.min+"'":''}</small><button data-del="${i}" aria-label="ลบใบนี้">×</button></div>`).join('');
+ const syncCnt=m=>{for(const s of ['a','b'])for(const c of ['y','r']){const n=(m.ev||[]).filter(e=>e.s===s&&e.c===c).length;if(n)m[c+s]=n;else delete m[c+s]}};
  mDraw=()=>{const m=cur(),live=!!m.live,d=SCH.done(m),h=SCH.has(m),tie=h&&+m.sa===+m.sb;
   $('mLive').innerHTML=`<div class="lvst ${live?'on':d?'ft':''}">${live?'● กำลังแข่ง — สกอร์ขึ้นหน้าผู้ชมทันที':d?'✓ จบการแข่งขันแล้ว':'ยังไม่เริ่มแข่ง'}</div>
-  <div class="lvg">${['a','b'].map(s=>`<div class="lvt"><b>${nm(m,s)}</b>${ctl('s'+s,h?m['s'+s]:0,'คะแนน','sc')}<div class="lvc"><span class="yc"></span>${ctl('y'+s,+m['y'+s]||0,'ใบเหลือง','cd')}</div><div class="lvc"><span class="rc"></span>${ctl('r'+s,+m['r'+s]||0,'ใบแดง','cd')}</div></div>`).join('')}</div>
+  <div class="lvg">${['a','b'].map(s=>`<div class="lvt"><b>${nm(m,s)}</b>${ctl('s'+s,h?m['s'+s]:0,'คะแนน','sc')}<div class="cdin"><input id="cn${s}" inputmode="numeric" maxlength="3" placeholder="เบอร์" aria-label="เบอร์เสื้อ" value="${esc(cnVal[s]||'')}"><button class="by" data-c="y" data-s="${s}" aria-label="ใบเหลือง"></button><button class="br2" data-c="r" data-s="${s}" aria-label="ใบแดง"></button></div>
+  <div class="cdl">${evList(m,s)}</div></div>`).join('')}</div>
   ${ko&&tie?`<label>ผลเสมอ ผู้ชนะ (เช่น ยิงจุดโทษ)<select id="mW"><option value="">– เลือก –</option>${[m.a,m.b].filter(x=>x!=null).map(x=>`<option value="${x}" ${m.w===x?'selected':''}>${esc(team(x)?.name||'')}</option>`).join('')}</select></label>`:''}
   <div class="row">${live?'<button class="pri" id="mEnd">■ จบการแข่งขัน</button>':d?'<button id="mRe">แก้เป็น "กำลังแข่ง"</button>':'<button class="pri" id="mGo">▶ เริ่มการแข่งขัน</button>'}${h||m.ya||m.yb||m.ra||m.rb?'<button id="mClr">ล้างผล</button>':''}</div>`;
   $('mGo')&&($('mGo').onclick=()=>{const m=cur();if(m.a==null||m.b==null)return toast('ยังไม่มีทีมครบ 2 ทีม');m.live=true;m.t0=new Date().toISOString();if(!SCH.has(m)){m.sa=0;m.sb=0}commit()});
   $('mRe')&&($('mRe').onclick=()=>{const m=cur();m.live=true;commit()});
   $('mW')&&($('mW').onchange=e=>{const m=cur();if(e.target.value)m.w=e.target.value;else delete m.w;commit()});
-  $('mClr')&&($('mClr').onclick=async()=>{if(!await ask('ล้างคะแนนและใบเหลือง/แดงของคู่นี้?'))return;const m=cur();['sa','sb','w','live','t0','ya','yb','ra','rb'].forEach(k=>delete m[k]);commit()});
+  $('mClr')&&($('mClr').onclick=async()=>{if(!await ask('ล้างคะแนนและใบเหลือง/แดงของคู่นี้?'))return;const m=cur();['sa','sb','w','live','t0','ya','yb','ra','rb','ev'].forEach(k=>delete m[k]);commit()});
   $('mEnd')&&($('mEnd').onclick=async()=>{const m=cur();if(ko&&+m.sa===+m.sb&&!m.w)return toast('ผลเสมอ เลือกทีมผู้ชนะก่อน');
    if(!await ask(`จบการแข่งขัน ${team(m.a)?.name||''} ${m.sa} : ${m.sb} ${team(m.b)?.name||''}?`))return;
    delete m.live;if(!ko||+m.sa!==+m.sb)delete m.w;commit();
    const w=SCH.win(m),l=SCH.lose(m);
    if(ko&&w!=null&&(m.rnd===2||/ชิงชนะเลิศ/.test(m.rname||'')))toast('🏆 แชมป์: '+(team(w)?.name||''));
    if(ko&&l!=null&&team(l)&&!isOut(team(l))&&!MS().some(x=>m.no&&[x.srcA,x.srcB].some(q=>q&&q.t==='l'&&+q.no===+m.no))&&await ask(`ทีม "${team(l).name}" แพ้ใน${m.stage==='x'?(m.rname||'รอบน็อกเอาต์').replace(/^(?!รอบ)/,'รอบ'):'รอบ'+SCH.koName(m.rnd)} ทำเครื่องหมาย "ตกรอบ" เลยหรือไม่? (จะไม่แสดงในรายการเช็คชื่ออีก)`)){team(l).out=new Date().toISOString();save();renderAll()}})};
+ $('mLive').oninput=e=>{if(/^cn[ab]$/.test(e.target.id))cnVal[e.target.id[2]]=e.target.value.replace(/\D/g,'')};
+ $('mLive').addEventListener('click',async e=>{const c=e.target.closest('[data-c],[data-del]');if(!c)return;const m=cur();
+  if(c.dataset.del!=null){const ev=m.ev[+c.dataset.del];if(!ev||!await ask(`ลบ${ev.c==='r'?'ใบแดง':'ใบเหลือง'} ${ev.no?'เบอร์ '+ev.no:''} ของ ${team(m[ev.s])?.name||''}?`))return;m.ev.splice(+c.dataset.del,1);syncCnt(m);return commit()}
+  const s=c.dataset.s,col=c.dataset.c,no=String(cnVal[s]||'').trim();if(m[s]==null)return toast('ยังไม่มีทีม');
+  if(!m.ev){m.ev=[];for(const x of ['a','b'])for(const k of ['y','r'])for(let i=0;i<(+m[k+x]||0);i++)m.ev.push({s:x,c:k,no:''})}
+  m.ev.push({s,c:col,no,min:minNow(m)});
+  if(col==='y'&&no&&m.ev.filter(e=>e.s===s&&e.c==='y'&&e.no===no).length===2&&!m.ev.some(e=>e.s===s&&e.c==='r'&&e.no===no)&&await ask(`เบอร์ ${no} ได้ใบเหลืองใบที่ 2 = ใบแดง เพิ่มใบแดงให้เบอร์นี้ด้วยหรือไม่?`))m.ev.push({s,c:'r',no,min:minNow(m),y2:true});
+  syncCnt(m);cnVal[s]='';toast(`${col==='r'?'🟥 ใบแดง':'🟨 ใบเหลือง'} ${no?'เบอร์ '+no+' ':''}${team(m[s])?.name||''}${plName(m[s],no)?' · '+plName(m[s],no):''}`);if(navigator.vibrate)navigator.vibrate(30);commit()});
  $('mLive').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;const m=cur(),k=b.dataset.k,dd=+b.dataset.d;
   if(m.a==null||m.b==null)return toast('ยังไม่มีทีมครบ 2 ทีม');
   if(k[0]==='s'&&!SCH.has(m)){m.sa=0;m.sb=0;if(!m.live){m.live=true;m.t0=m.t0||new Date().toISOString()}}

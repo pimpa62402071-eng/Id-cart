@@ -9,7 +9,9 @@ const has=m=>m.sa!=null&&m.sb!=null&&m.sa!==''&&m.sb!=='';
 const done=m=>has(m)&&!m.live;
 // กำลังแข่ง = กรรมการกดเริ่มแล้ว หรืออยู่ในช่วงเวลาแข่งตามตารางและยังไม่จบ
 const isLive=(m,now,dur)=>!done(m)&&!bye(m)&&m.a!=null&&m.b!=null&&(!!m.live||!!now&&m.day===now.day&&toMin(m.time)!=null&&now.min>=toMin(m.time)&&now.min<toMin(m.time)+(dur||30));
-const cardsHTML=(m,s)=>{const y=+m['y'+s]||0,r=+m['r'+s]||0;return (y?`<span class="yc" title="ใบเหลือง">${y}</span>`:'')+(r?`<span class="rc" title="ใบแดง">${r}</span>`:'')};
+const cardsHTML=(m,s)=>{const ev=(m.ev||[]).filter(e=>e.s===s);
+ if(ev.length)return ev.map(e=>`<span class="${e.c==='r'?'rc':'yc'} n" title="${e.c==='r'?'ใบแดง':'ใบเหลือง'}${e.no?' เบอร์ '+esc(e.no):''}${e.min?' นาทีที่ '+e.min:''}">${e.no?esc(e.no):''}</span>`).join('');
+ const y=+m['y'+s]||0,r=+m['r'+s]||0;return (y?`<span class="yc" title="ใบเหลือง">${y}</span>`:'')+(r?`<span class="rc" title="ใบแดง">${r}</span>`:'')};
 const bye=m=>m.stage==='k'&&m.rnd===m.r0&&(m.a==null)!==(m.b==null);
 function win(m){
  if(bye(m))return m.a??m.b;
