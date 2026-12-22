@@ -403,6 +403,9 @@ nav button span{white-space:nowrap}
   <h3>3. รอบน็อกเอาต์</h3>
   <div class="row"><label style="flex:1">ทีมที่ผ่านเข้ารอบจากแต่ละสาย<select id="sQ"><option value="2">อันดับ 1–2 ของสาย</option><option value="1">อันดับ 1 ของสาย</option></select></label></div>
   <button class="pri" id="sGenK">สร้างรอบน็อกเอาต์จากอันดับในสาย</button>
+  <h3>นำเข้าตารางแข่งจาก Excel</h3>
+  <p class="mute small">ใช้เมื่อมีตารางแข่งอยู่แล้ว คอลัมน์: คู่ที่ · วันที่แข่ง (1, 2, 3…) · เวลา · รอบ · รุ่น · สาย · ทีมที่ 1 · ทีมที่ 2 · สนาม · ผล (ไม่บังคับ) ถ้าไม่มีคอลัมน์วันที่แข่ง จะลงวันที่เลือกในช่อง "วันที่จะจัด" ด้านบน ทีมที่ยังไม่มีจะสร้างให้อัตโนมัติ</p>
+  <div class="row"><button id="sTpl">ดาวน์โหลดแบบฟอร์ม</button><label class="cam" style="padding:10px 14px;font-size:15px;margin:0">นำเข้าไฟล์ตารางแข่ง<input type="file" id="sFile" accept=".csv,.xlsx,.xls,text/csv"></label></div>
   <h3>อื่น ๆ</h3>
   <div class="row"><button id="sAdd">+ เพิ่มคู่เอง</button><button class="danger" id="sClear">ลบตารางของรุ่นนี้</button></div>
   <p class="mute small">กดที่การ์ดคู่แข่งขันเพื่อกรอกผล หรือแก้เวลา สนาม และทีม · รอบน็อกเอาต์ ผู้ชนะจะถูกส่งไปคู่ถัดไปเอง</p>
@@ -1160,6 +1163,39 @@ $('sGenK').onclick=async()=>{const k=admCat(),gs=SCH.groups(S.teams,k);if(!gs.le
  save();sView='ko';renderAll();
  if(outs.length&&await ask(`ทำเครื่องหมาย "ตกรอบ" ให้ ${outs.length} ทีมที่ไม่ผ่านรอบแบ่งสายเลยหรือไม่?\n${outs.map(t=>t.name).join(', ')}\n(จะไม่แสดงในรายการเช็คชื่ออีก)`)){const ts=new Date().toISOString();outs.forEach(t=>{const x=team(t.id);if(x)x.out=ts});save();renderAll()}
  toast(`สร้างรอบน็อกเอาต์ ${SCH.koName(size)} แล้ว`)};
+
+// ---- นำเข้าตารางแข่งจาก Excel/CSV
+const normT=x=>String(x??'').toLowerCase().replace(/\s+/g,'').replace(/[.]/g,'');
+function parseTime(v){if(typeof v==='number'&&v<1){const n=Math.round(v*1440);return SCH.fromMin(n)}const m=/(\d{1,2})\s*[.:]\s*(\d{2})/.exec(String(v));return m&&+m[1]<24?`${m[1].padStart(2,'0')}:${m[2]}`:''}
+function parseSched(R){
+ const H={no:/^(คู่ที่|คู่|no|#|ลำดับ)$/i,day:/(วันที่แข่ง|วันแข่งที่|^day$|^วันที่$)/i,time:/(เวลา|time)/i,rnd:/^(รอบ|round)/i,cat:/(รุ่น|ประเภท|category)/i,grp:/^(สาย|กลุ่ม|group)/i,a:/(ทีมที่\s*1|ทีม\s*1|ทีมเหย้า|ระหว่างทีม|^ทีม$|home)/i,b:/(ทีมที่\s*2|ทีม\s*2|ทีมเยือน|away)/i,court:/(สนาม|court)/i,res:/(ผล|score)/i};
+ const hi=R.slice(0,15).findIndex(r=>{const h=r.map(c=>String(c).trim());return h.some(c=>H.time.test(c))&&h.some(c=>H.a.test(c))});if(hi<0)return null;
+ const h=R[hi].map(c=>String(c).trim()),col={};for(const [k,re] of Object.entries(H)){const i=h.findIndex((c,j)=>re.test(c)&&!Object.values(col).includes(j));if(i>=0)col[k]=i}
+ if(col.b==null&&col.a!=null)col.b=col.a+1;
+ const out=[];for(const r of R.slice(hi+1)){const g=k=>col[k]==null?'':String(r[col[k]]??'').trim();const a=g('a'),b=g('b');if(!a||!b)continue;
+  const res=/(\d+)\s*[-:–]\s*(\d+)/.exec(g('res'));const dv=g('day'),dn=/^\d+$/.test(dv)?+dv:null;
+  out.push({no:+g('no')||null,day:dn,time:parseTime(col.time==null?'':r[col.time]),rnd:g('rnd'),cat:g('cat'),grp:g('grp').toUpperCase(),a,b,court:+g('court')||null,sa:res?+res[1]:null,sb:res?+res[2]:null})}
+ return out}
+$('sTpl').onclick=async()=>{try{await loadJs(XLSXJS);const U=XLSX.utils,wb=U.book_new();
+ const ws=U.aoa_to_sheet([['คู่ที่','วันที่แข่ง','เวลา','รอบ','รุ่น','สาย','ทีมที่ 1','ทีมที่ 2','สนาม','ผล'],[1,1,'09:00','แรก','U12','A','ทีมตัวอย่าง 1','ทีมตัวอย่าง 2',1,''],[2,1,'09:00','แรก','U12','B','ทีมตัวอย่าง 3','ทีมตัวอย่าง 4',2,'']]);
+ ws['!cols']=[6,9,8,8,10,6,30,30,6,8].map(w=>({wch:w}));U.book_append_sheet(wb,ws,'ตารางแข่ง');XLSX.writeFile(wb,'แบบฟอร์มตารางแข่ง.xlsx')}catch(e){toast('ดาวน์โหลดไม่สำเร็จ ต้องต่ออินเทอร์เน็ต')}};
+$('sFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+ let rows=null;try{if(/\.csv$/i.test(f.name)){const t=await f.text();rows=parseSched(t.split(/\r?\n/).map(l=>l.split(',')))}else{await loadJs(XLSXJS);const wb=XLSX.read(await f.arrayBuffer());for(const n of wb.SheetNames){rows=parseSched(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}));if(rows?.length)break}}}catch(x){console.warn(x)}
+ if(!rows?.length)return toast('อ่านไฟล์ไม่ได้ ต้องมีคอลัมน์ "เวลา" และ "ทีมที่ 1 / ทีมที่ 2"');
+ const sel=+$('sGenDay').value||0,days=+S.comp.days||1;
+ const bad=rows.filter(r=>r.day!=null&&(r.day<1||r.day>days));if(bad.length)return toast(`วันที่แข่ง ${bad[0].day} เกินจำนวนวันแข่ง (${days} วัน) แก้จำนวนวันในหน้าตั้งค่าก่อน`);
+ const find=(name,cat)=>S.teams.find(t=>normT(t.name)===normT(name)&&normT(SCH.catOf(t))===normT(cat));
+ const newT=new Map();for(const r of rows)for(const nm of [r.a,r.b])if(!find(nm,r.cat))newT.set(normT(nm)+'|'+normT(r.cat),{name:nm,cat:r.cat});
+ const dset=[...new Set(rows.map(r=>r.day!=null?r.day-1:sel))].sort((a,b)=>a-b);
+ const dup=rows.filter(r=>MS().some(m=>m.day===(r.day!=null?r.day-1:sel)&&m.time===r.time&&(!r.court||m.court===r.court)&&[m.a,m.b].every(Boolean)&&team(m.a)&&normT(team(m.a).name)===normT(r.a)&&team(m.b)&&normT(team(m.b).name)===normT(r.b)));
+ if(!await ask(`นำเข้า ${rows.length-dup.length} คู่ ลง ${dset.map(dayLbl).join(', ')}${dup.length?` (ข้าม ${dup.length} คู่ที่มีอยู่แล้ว)`:''}\n${newT.size?`สร้างทีมใหม่ ${newT.size} ทีม: ${[...newT.values()].map(t=>t.name+(t.cat?' ('+t.cat+')':'')).join(', ')}`:'ทีมทั้งหมดมีอยู่แล้ว'}\n\nถ้าชื่อทีมสะกดไม่ตรงกับที่มีอยู่ จะได้ทีมซ้ำ ตรวจรายชื่อทีมใหม่ด้านบนก่อนกดตกลง`))return;
+ for(const t of newT.values()){const u=/U\s*(\d+)/i.exec(t.cat);S.teams.push({id:uid(),name:t.name,cat:t.cat,max:u?+u[1]:0,min:0,mode:'date',limit:0,dist:''})}
+ let n=0;for(const r of rows){if(dup.includes(r))continue;const a=find(r.a,r.cat),b=find(r.b,r.cat),grp=/^[A-Z]{1,2}$/.test(r.grp)?r.grp:'';
+  if(grp){if(!a.grp)a.grp=grp;if(!b.grp)b.grp=grp}
+  const m={id:uid()+Math.random().toString(36).slice(2,4),cat:a.cat||'',stage:'g',grp,day:r.day!=null?r.day-1:sel,time:r.time,court:r.court,a:a.id,b:b.id};
+  if(r.no)m.no=r.no;if(r.rnd&&!/แรก|แบ่งสาย|^group/i.test(r.rnd))m.rname=r.rnd;if(r.sa!=null){m.sa=r.sa;m.sb=r.sb}
+  MS().push(m);n++}
+ save();sView='list';$('sDay').value='';renderAll();toast(`นำเข้าตารางแข่งแล้ว ${n} คู่`)};
 $('sAdd').onclick=()=>{const k=admCat(),day=+$('sGenDay').value||0,m={id:uid(),cat:k,stage:'g',grp:'',day,time:SCH.fromMin(nextFree(day)),court:1,a:null,b:null};MS().push(m);save();renderSched();openMatch(m.id,true)};
 $('sClear').onclick=async()=>{const k=admCat(),n=MS().filter(m=>m.cat===k).length;if(!n)return toast('รุ่นนี้ยังไม่มีตาราง');
  if(await ask(`ลบตารางแข่งและผลทั้งหมดของรุ่น "${k||'ทั่วไป'}" (${n} คู่)?`)){S.matches=MS().filter(m=>m.cat!==k);save();renderAll();toast('ลบตารางแล้ว')}};

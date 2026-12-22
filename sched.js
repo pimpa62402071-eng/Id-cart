@@ -19,9 +19,9 @@ function win(m){
 }
 const lose=m=>{const w=win(m);return w==null||bye(m)?null:w===m.a?m.b:m.a};
 const koName=n=>({2:'ชิงชนะเลิศ',4:'รองชนะเลิศ',8:'ก่อนรองชนะเลิศ'}[n]||`รอบ ${n} ทีม`);
-const rname=m=>m.stage==='k'?koName(m.rnd):m.grp?'สาย '+m.grp:'';
+const rname=m=>m.stage==='k'?koName(m.rnd):m.rname?m.rname+(m.grp?' · สาย '+m.grp:''):m.grp?'สาย '+m.grp:'';
 const sortM=ms=>[...ms].sort((x,y)=>(x.day??0)-(y.day??0)||(toMin(x.time)??9999)-(toMin(y.time)??9999)||(x.court||0)-(y.court||0)||(y.rnd||0)-(x.rnd||0)||(x.slot||0)-(y.slot||0)||String(x.id).localeCompare(String(y.id)));
-function numbers(ms){const n={};let i=0;for(const m of sortM(ms))if(!bye(m))n[m.id]=++i;return n}
+function numbers(ms){const n={};let i=0;const used=new Set(ms.filter(m=>m.no).map(m=>+m.no));for(const m of sortM(ms)){if(bye(m))continue;if(m.no){n[m.id]=+m.no;continue}do i++;while(used.has(i));n[m.id]=i}return n}
 const groups=(teams,cat)=>[...new Set(teams.filter(t=>catOf(t)===cat&&t.grp).map(t=>t.grp))].sort();
 function standings(teams,ms,cat,grp){
  const rows={};teams.filter(t=>catOf(t)===cat&&t.grp===grp).forEach(t=>rows[t.id]={t,P:0,W:0,D:0,L:0,F:0,A:0,Y:0,Rd:0});
