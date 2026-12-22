@@ -1191,18 +1191,20 @@ const rndName=r=>{const t=String(r||'').trim();if(!t||/แรก|แบ่งส
  const n=/(\d+)\s*ทีม/.exec(t);if(n)return 'รอบ '+n[1]+' ทีม';return t};
 const normT=x=>String(x??'').toLowerCase().replace(/\s+/g,'').replace(/[.]/g,'');
 function parseTime(v){if(typeof v==='number'&&v<1){const n=Math.round(v*1440);return SCH.fromMin(n)}const m=/(\d{1,2})\s*[.:]\s*(\d{2})/.exec(String(v));return m&&+m[1]<24?`${m[1].padStart(2,'0')}:${m[2]}`:''}
+// "เหลือง 13, แดง 7" หรือ "ล13 ด7" → รายการใบเหลือง/แดง
+const cardsOf=(v,s)=>[...String(v||'').matchAll(/(เหลือง|แดง|ล|ด|🟨|🟥|y|r)\s*(?:เบอร์)?\s*#?(\d*)/gi)].map(x=>({s,c:/^(แดง|ด|🟥|r)$/i.test(x[1])?'r':'y',no:x[2]||''}));
 function parseSched(R){
- const H={no:/^(คู่ที่|คู่|no|#|ลำดับ)$/i,day:/(วันที่แข่ง|วันแข่งที่|^day$|^วันที่$)/i,time:/(เวลา|time)/i,rnd:/^(รอบ|round)/i,cat:/(รุ่น|ประเภท|category)/i,grp:/^(สาย|กลุ่ม|group)/i,a:/(ทีมที่\s*1|ทีม\s*1|ทีมเหย้า|ระหว่างทีม|^ทีม$|home)/i,b:/(ทีมที่\s*2|ทีม\s*2|ทีมเยือน|away)/i,court:/(สนาม|court)/i,res:/(ผล|score)/i};
+ const H={ca:/^ใบ.*(1|แรก)/i,cb:/^ใบ.*(2|สอง)/i,no:/^(คู่ที่|คู่|no|#|ลำดับ)$/i,day:/(วันที่แข่ง|วันแข่งที่|^day$|^วันที่$)/i,time:/(เวลา|time)/i,rnd:/^(รอบ|round)/i,cat:/(รุ่น|ประเภท|category)/i,grp:/^(สาย|กลุ่ม|group)/i,a:/(ทีมที่\s*1|ทีม\s*1|ทีมเหย้า|ระหว่างทีม|^ทีม$|home)/i,b:/(ทีมที่\s*2|ทีม\s*2|ทีมเยือน|away)/i,court:/(สนาม|court)/i,res:/(ผล|score)/i};
  const hi=R.slice(0,15).findIndex(r=>{const h=r.map(c=>String(c).trim());return h.some(c=>H.time.test(c))&&h.some(c=>H.a.test(c))});if(hi<0)return null;
  const h=R[hi].map(c=>String(c).trim()),col={};for(const [k,re] of Object.entries(H)){const i=h.findIndex((c,j)=>re.test(c)&&!Object.values(col).includes(j));if(i>=0)col[k]=i}
  if(col.b==null&&col.a!=null)col.b=col.a+1;
  const out=[];for(const r of R.slice(hi+1)){const g=k=>col[k]==null?'':String(r[col[k]]??'').trim();const a=g('a'),b=g('b');if(!a||!b)continue;
   const res=/(\d+)\s*[-:–]\s*(\d+)/.exec(g('res'));const dv=g('day'),dn=/^\d+$/.test(dv)?+dv:null;
-  out.push({no:+g('no')||null,day:dn,time:parseTime(col.time==null?'':r[col.time]),rnd:g('rnd'),cat:g('cat'),grp:g('grp').toUpperCase(),a,b,court:+g('court')||null,sa:res?+res[1]:null,sb:res?+res[2]:null})}
+  out.push({no:+g('no')||null,day:dn,time:parseTime(col.time==null?'':r[col.time]),rnd:g('rnd'),cat:g('cat'),grp:g('grp').toUpperCase(),a,b,court:+g('court')||null,sa:res?+res[1]:null,sb:res?+res[2]:null,ev:[...cardsOf(g('ca'),'a'),...cardsOf(g('cb'),'b')]})}
  return out}
 $('sTpl').onclick=async()=>{try{await loadJs(XLSXJS);const U=XLSX.utils,wb=U.book_new();
- const ws=U.aoa_to_sheet([['คู่ที่','วันที่แข่ง','เวลา','รอบ','รุ่น','สาย','ทีมที่ 1','ทีมที่ 2','สนาม','ผล'],[1,1,'09:00','แรก','U12','A','ทีมตัวอย่าง 1','ทีมตัวอย่าง 2',1,''],[2,1,'09:00','แรก','U12','B','ทีมตัวอย่าง 3','ทีมตัวอย่าง 4',2,'']]);
- ws['!cols']=[6,9,8,8,10,6,30,30,6,8].map(w=>({wch:w}));U.book_append_sheet(wb,ws,'ตารางแข่ง');XLSX.writeFile(wb,'แบบฟอร์มตารางแข่ง.xlsx')}catch(e){toast('ดาวน์โหลดไม่สำเร็จ ต้องต่ออินเทอร์เน็ต')}};
+ const ws=U.aoa_to_sheet([['คู่ที่','วันที่แข่ง','เวลา','รอบ','รุ่น','สาย','ทีมที่ 1','ทีมที่ 2','สนาม','ผล','ใบ ทีมที่ 1','ใบ ทีมที่ 2'],[1,1,'09:00','แรก','U12','A','ทีมตัวอย่าง 1','ทีมตัวอย่าง 2',1,'2-1','เหลือง 10',''],[2,1,'09:00','แรก','U12','B','ทีมตัวอย่าง 3','ทีมตัวอย่าง 4',2,'','','แดง 7']]);
+ ws['!cols']=[6,9,8,8,10,6,30,30,6,8,14,14].map(w=>({wch:w}));U.book_append_sheet(wb,ws,'ตารางแข่ง');XLSX.writeFile(wb,'แบบฟอร์มตารางแข่ง.xlsx')}catch(e){toast('ดาวน์โหลดไม่สำเร็จ ต้องต่ออินเทอร์เน็ต')}};
 $('sFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
  let rows=null;try{if(/\.csv$/i.test(f.name)){const t=await f.text();rows=parseSched(t.split(/\r?\n/).map(l=>l.split(',')))}else{await loadJs(XLSXJS);const wb=XLSX.read(await f.arrayBuffer());for(const n of wb.SheetNames){rows=parseSched(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}));if(rows?.length)break}}}catch(x){console.warn(x)}
  if(!rows?.length)return toast('อ่านไฟล์ไม่ได้ ต้องมีคอลัมน์ "เวลา" และ "ทีมที่ 1 / ทีมที่ 2"');
@@ -1219,7 +1221,7 @@ $('sFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.va
   if(grp&&!rn){if(a&&!a.grp)a.grp=grp;if(b&&!b.grp)b.grp=grp}
   const m={id:uid()+Math.random().toString(36).slice(2,4),cat:a?.cat??b?.cat??r.cat,stage:rn?'x':'g',grp:rn?'':grp,day:r.day!=null?r.day-1:sel,time:r.time,court:r.court,a:a?.id??null,b:b?.id??null};
   if(pa)m.srcA=pa;if(pb)m.srcB=pb;if(rn)m.rname=rn;
-  if(r.no)m.no=r.no;if(r.sa!=null){m.sa=r.sa;m.sb=r.sb}
+  if(r.no)m.no=r.no;if(r.sa!=null){m.sa=r.sa;m.sb=r.sb}if(r.ev?.length){m.ev=r.ev;for(const s of ['a','b'])for(const c of ['y','r']){const n=r.ev.filter(e=>e.s===s&&e.c===c).length;if(n)m[c+s]=n}}
   MS().push(m);n++}
  SCH.resolve(MS());save();sView='list';$('sDay').value='';renderAll();toast(`นำเข้าตารางแข่งแล้ว ${n} คู่`)};
 
