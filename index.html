@@ -141,7 +141,7 @@ header::after{content:"";position:absolute;left:0;bottom:0;height:4px;width:40%;
 .hrow{display:flex;align-items:center;gap:8px;position:relative}
 .brand{display:flex;align-items:center;gap:8px;font:italic 800 14px Kanit,sans-serif;letter-spacing:.08em;color:var(--lime)}
 .brand i{width:22px;height:22px;border-radius:6px;background:var(--lime);transform:skewX(-12deg)}
-.live{margin-left:auto;font:500 12.5px Kanit,sans-serif;color:#fff;background:#ffffff1f;padding:4px 10px;border-radius:99px}
+.live{cursor:pointer;margin-left:auto;font:500 12.5px Kanit,sans-serif;color:#fff;background:#ffffff1f;padding:4px 10px;border-radius:99px}
 #install{float:none;background:var(--lime);color:var(--navy);font:700 13px Kanit,sans-serif;min-height:30px;padding:4px 10px;border-radius:99px;margin:0}
 header h1{font:italic 800 25px/1.15 Kanit,sans-serif;margin:10px 0 2px;position:relative}
 header p{position:relative;margin:0;opacity:.7}
@@ -244,6 +244,7 @@ details.dt{border:0;border-radius:16px;padding:12px 14px;margin:0 0 10px;box-sha
 
 <!-- ภาพรวม -->
 <section id="t-dash">
+ <div id="dOl"></div>
  <div class="hero"><div id="dSum"></div><select id="dDay" class="daysel" aria-label="วันแข่งขัน"></select></div>
  <div class="tiles" id="dTiles"></div>
  <h2 class="sh">ทีม <small>กดที่ทีมเพื่อดูคนที่ยังไม่มา / ไม่ผ่านเกณฑ์</small></h2>
@@ -994,13 +995,18 @@ async function fbInit(){
   const auth=AU.getAuth(app);
   if(cfg.emulatorHost){FS.connectFirestoreEmulator(db,cfg.emulatorHost,8080);AU.connectAuthEmulator(auth,`http://${cfg.emulatorHost}:9099`,{disableWarnings:true})}
   fb={cfg,db,auth,fs:FS,au:AU,ev:evId(),user:null,unsubs:[]};
-  AU.onAuthStateChanged(auth,u=>{fb.user=u;fb.unsubs.forEach(f=>f());fb.unsubs=[];SH=null;if(u){fb.ev=evId();olMsg='';listen()}renderOnline()});
+  AU.onAuthStateChanged(auth,u=>{fb.user=u;fb.ready=true;fb.unsubs.forEach(f=>f());fb.unsubs=[];SH=null;if(u){fb.ev=evId();olMsg='';listen()}renderOnline()});
  }catch(e){olMsg='โหลดระบบออนไลน์ไม่สำเร็จ (ต้องต่ออินเทอร์เน็ตครั้งแรก) หรือค่าตั้งค่าไม่ถูกต้อง';console.warn(e);renderOnline()}
 }
 async function fbLogout(msg){if(fb?.user){fb.unsubs.forEach(f=>f());fb.unsubs=[];SH=null;await fb.au.signOut(fb.auth)}localStorage.removeItem(SYNCKEY);if(msg)toast(msg);renderOnline()}
-function renderPill(){const e=$('olPill');if(!e)return;
- e.textContent=!fb?.user?'เครื่องเดียว':!navigator.onLine||fb.cache?'ออฟไลน์ · รอซิงก์':'ออนไลน์';
- e.style.background=!fb?.user?'#ffffff26':!navigator.onLine||fb.cache?'#a05a00':'#127a3c'}
+function renderPill(){const e=$('olPill');if(!e)return;const err=fb?.user&&olMsg;
+ e.textContent=!fb?.user?'เครื่องเดียว':err?'⚠ ซิงก์ไม่ได้':!navigator.onLine||fb.cache?'ออฟไลน์ · รอซิงก์':'ออนไลน์ · '+fb.ev;
+ e.style.background=!fb?.user?'#ffffff26':err?'#c62828':!navigator.onLine||fb.cache?'#a05a00':'#127a3c';
+ const d=$('dOl');if(!d)return;const cfg=fbCfg();
+ d.innerHTML=(err||cfg&&!fb&&olMsg)?`<div class="msg bad olwarn"><b>⚠ ข้อมูลไม่ซิงก์กับเครื่องอื่น</b><br>${esc(olMsg)}<br><button class="sm" data-go="ol">ดูรายละเอียด</button></div>`
+  :cfg&&fb?.ready&&!fb.user?`<div class="msg warn olwarn"><b>เครื่องนี้ยังไม่ได้เข้าสู่ระบบออนไลน์</b><br>ข้อมูลอยู่ในเครื่องนี้เท่านั้น เครื่องอื่นจะไม่เห็น<br><button class="sm pri" data-go="ol">เข้าสู่ระบบ</button></div>`:''}
+function goOnline(){document.querySelector('nav button[data-t=t-setup]').click();setTimeout(()=>{$('olBox').scrollIntoView({block:'center'});$('olEmail')?.focus()},60)}
+$('olPill').onclick=goOnline;$('dOl').onclick=e=>{if(e.target.closest('[data-go=ol]'))goOnline()};
 addEventListener('online',renderPill);addEventListener('offline',renderPill);
 function renderOnline(){
  renderPill();const box=$('olBox'),cfg=fbCfg(),m=olMsg?`<div class="msg bad">${esc(olMsg)}</div>`:'';
@@ -1023,6 +1029,7 @@ function renderOnline(){
   $('olCfgDel')&&($('olCfgDel').onclick=()=>{localStorage.removeItem(CFGKEY);location.reload()});
   return}
  box.innerHTML=`<div class="msg ok">ออนไลน์: ${esc(fb.user.email)} · รายการ "${esc(fb.ev)}"</div>${m}
+  <p class="mute">ข้อมูลในรายการนี้: ${S.teams.length} ทีม · ${S.players.length} คน — ทุกเครื่องควรเห็นตัวเลขเท่ากัน ถ้าไม่เท่า ให้ตรวจว่าใช้ "รหัสรายการ" เดียวกัน</p>
   <p>ทุกการเพิ่มรายชื่อ เช็คชื่อ และแก้ไข จะซิงก์ไปทุกเครื่องที่เข้ารายการนี้อัตโนมัติ ถ้าเน็ตหลุดยังใช้งานต่อได้ แล้วจะซิงก์เมื่อเน็ตกลับมา</p>
   <button id="olOut">ออกจากระบบ (ใช้แบบเครื่องเดียว)</button>`;
  $('olOut').onclick=async()=>{if(await ask('ออกจากระบบ? ข้อมูลล่าสุดยังอยู่ในเครื่องนี้ แต่จะไม่ซิงก์กับเครื่องอื่นจนกว่าจะเข้าสู่ระบบใหม่'))fbLogout('ออกจากระบบแล้ว')};
