@@ -104,6 +104,8 @@ details.dt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;mar
 details.dt>summary{cursor:pointer;list-style:none}details.dt>summary::-webkit-details-marker{display:none}
 details.dt[open]>summary{margin-bottom:8px}
 details.cert{border:1.5px dashed var(--line)}details.cert[open]{border-style:solid;border-color:var(--navy)}
+.agebox{display:flex;gap:10px;align-items:center;border-radius:14px;padding:10px 14px;margin:8px 0;border:2px solid}.agebox>b{font:800 44px/1 Kanit,sans-serif}.agebox>span{font-weight:700;margin-left:-6px}
+.agebox.ok{background:#e9f8ee;border-color:#2fa84f;color:#0d5a26}.agebox.bad{background:#fdecec;border-color:#d64545;color:#8a1c1c}.agebox div{font-size:14px;line-height:1.4}
 label.ck{display:flex;gap:10px;align-items:flex-start;color:var(--ink);margin:10px 0;font-weight:400}label.ck input{width:24px;min-height:24px;margin:2px 0 0;flex:none}
 ul.cl{list-style:none;padding:0;margin:8px 0}ul.cl li{padding:5px 0 5px 28px;position:relative;border-bottom:1px solid var(--line)}ul.cl li:before{position:absolute;left:2px;font-weight:700}
 ul.cl li.y:before{content:'✓';color:var(--ok,#127a3c)}ul.cl li.n:before{content:'✗';color:var(--bad,#c62828)}ul.cl li.w:before{content:'!';color:#b26a00}ul.cl li.n{color:var(--bad,#c62828)}
@@ -346,6 +348,7 @@ nav button span{white-space:nowrap}
   <div class="scanbtns">
    <button class="cam solid live" id="rLive">เปิดกล้องสแกนบัตร<small>วางบัตรในกรอบ ระบบอ่านและกรอกข้อมูลให้อัตโนมัติ</small></button>
    <label class="cam alt">ถ่ายรูป / เลือกรูปบัตร<small>ใช้เมื่อเปิดกล้องสดไม่ได้ ถ่ายให้บัตรเต็มภาพ</small><input type="file" id="rFile" accept="image/*" capture="environment"></label>
+   <label class="cam alt">📄 สแกนใบรับรองนักเรียน (ปด.01)<small>อ่านชื่อ วันเกิด บอกอายุ และตรวจโรงเรียนในเขต ใช้ได้ทั้งแบบมีหรือไม่มีบัตร</small><input type="file" id="rCert" accept="image/*" capture="environment"></label>
   </div>
   <div class="row" style="margin-top:8px"><label style="margin:0;display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rThai" checked style="width:22px;min-height:22px;margin:0"> อ่านภาษาไทย (ชื่อและอำเภอ) แนะนำให้เปิดไว้</label></div>
   <div id="rProgWrap" style="display:none"><div class="prog"><i id="rProg"></i></div><div class="mute" id="rProgTxt"></div></div>
@@ -384,6 +387,7 @@ nav button span{white-space:nowrap}
     <label>ชั้นที่กำลังศึกษา – ไม่บังคับ<input id="zGrade"></label>
    </div>
    <label class="ck"><input type="checkbox" id="zOk"> <span>ตรวจด้วยตาแล้ว: มี<b>ตราประทับโรงเรียน</b> <b>ลายเซ็น</b>ผู้อำนวยการและนายทะเบียน และ<b>รูปถ่าย</b>ในใบตรงกับตัวนักกีฬา</span></label>
+   <div id="zAge"></div>
    <div id="zRes"></div>
    <button class="sm danger" id="zDel" type="button">ลบใบรับรอง</button>
   </details>
@@ -888,11 +892,17 @@ async function readCert(file,set){
  URL.revokeObjectURL(img.src);set(1,'อ่านใบรับรองเสร็จแล้ว');
  return {r,img:crop(img,0,0,W,H,Math.min(W,1100)).toDataURL('image/jpeg',.72)}}
 $('zFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';const set=progress('z');
- try{const {r,img}=await readCert(f,set);fillCert({...r,days:r.days||120},img);$('zOk').checked=false;certImg=img;checkForm();
+ try{const {r,img}=await readCert(f,set);fillCert({...r,days:r.days||120},img);$('zOk').checked=false;certImg=img;
+  const fill=[];if(!$('fCid').value.trim()&&r.cid){$('fCid').value=fmtCid(r.cid);fill.push('เลขบัตร')}
+  if(!$('fFirst').value.trim()&&r.first){$('fFirst').value=r.first;$('fLast').value=r.last||'';if(r.pre&&[...$('fPre').options].some(o=>o.value===r.pre))$('fPre').value=r.pre;fill.push('ชื่อ')}
+  if(!$('fDob').value&&r.dob){$('fDob').value=r.dob;fill.push('วันเกิด')}
+  checkForm();if(fill.length)setTimeout(()=>toast('กรอก '+fill.join(', ')+' จากใบรับรองให้แล้ว ถ้ามีบัตรประชาชนให้สแกนบัตรเพิ่มเพื่อเทียบ'),2600);
   const miss=[!r.cid&&'เลขประจำตัวประชาชน',!r.first&&'ชื่อ',!r.dob&&'วันเกิด',!r.issued&&'วันที่ออก',!r.amphoe&&'อำเภอโรงเรียน'].filter(Boolean);
   toast(miss.length?'อ่านไม่ครบ: '+miss.join(', ')+' กรุณากรอกเพิ่ม':'อ่านใบรับรองแล้ว ตรวจตราประทับ/ลายเซ็น แล้วติ๊กยืนยัน');$('zRes').scrollIntoView({behavior:'smooth',block:'center'})}
  catch(err){toast(err.message||'อ่านใบรับรองไม่สำเร็จ');$('zProgWrap').style.display='none'}};
 CF.concat('zOk').forEach(i=>$(i).addEventListener('input',checkForm));$('zOk').addEventListener('change',checkForm);
+$('rCert').onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value='';$('zWrap').open=true;$('zWrap').scrollIntoView({behavior:'smooth',block:'start'});
+ const dt=new DataTransfer();dt.items.add(f);$('zFile').files=dt.files;$('zFile').onchange({target:$('zFile')})};
 $('zDel').onclick=async()=>{if(formCert()&&!await ask('ลบใบรับรองออกจากฟอร์มนี้? (กดบันทึกเข้าทีมเพื่อยืนยัน)'))return;fillCert(null);certImg='';checkForm()};
 const certList=k=>`<ul class="cl">${k.list.map(x=>`<li class="${!x.ok?'n':x.warn?'w':'y'}">${esc(x.txt)}</li>`).join('')}</ul>`;
 function checkForm(){
@@ -909,7 +919,9 @@ function checkForm(){
  if(outside&&!$('zWrap').dataset.auto){$('zWrap').open=true;$('zWrap').dataset.auto=1}
  const k=fc&&t&&L.length?certChk(fc,t,fp):null;
  $('zRes').innerHTML=!fc?'':!L.length?'<div class="msg warn">ทีมนี้ไม่ได้กำหนดเขตอำเภอ ไม่จำเป็นต้องใช้ใบรับรอง</div>':`<div class="msg ${k.ok?'ok':'bad'}" style="margin-bottom:0">${k.ok?'✓ ใบรับรองผ่านการตรวจ':'ใบรับรองยังไม่ผ่าน'}${!outside&&$('fAmp').value.trim()?' (ที่อยู่ตามบัตรอยู่ในเขตแล้ว ไม่จำเป็นต้องใช้)':''}</div>${certList(k)}`;
- $('zSum').innerHTML=!fc?'':k?`<span class="badge ${k.ok?'b-ok':'b-bad'}">${k.ok?'ผ่าน':'ยังไม่ผ่าน'}</span>`:'<span class="badge b-warn">มีใบรับรอง</span>';
+ const cd=fc&&fc.dob,ca=cd&&t?eligAge(cd,t):null;
+ $('zAge').innerHTML=!cd?'':`<div class="agebox ${ca&&ca.ok?'ok':'bad'}"><b>${ageOf(cd,t)??'-'}</b><span>ปี</span><div><b>อายุตามใบรับรอง</b><br>เกิด ${thDate(cd)} · ${ca?esc(ca.txt.replace(/^อายุ \d+ ปี /,''))+` (${esc(tLabel(t))})`:'เลือกทีมเพื่อเทียบเกณฑ์'}<br><small class="mute">${esc(t?rule(t):'')}</small></div></div>`;
+ $('zSum').innerHTML=!fc?'':(cd?`<span class="badge ${ca&&ca.ok?'b-ok':'b-bad'}">อายุ ${ageOf(cd,t)} ปี</span> `:'')+(k?`<span class="badge ${k.ok?'b-ok':'b-bad'}">ใบรับรอง${k.ok?'ผ่าน':'ยังไม่ผ่าน'}</span>`:'<span class="badge b-warn">มีใบรับรอง</span>');
 }
 $('fClear').onclick=()=>{$('rAttach').innerHTML='';fillCert(null);delete $('zWrap').dataset.auto;if(S._hold){S.players.push(S._hold);delete S._hold;save();renderAll()}F.forEach(i=>$(i).value='');$('fPre').value='ด.ช.';$('rPrev').style.display='none';curPhoto=null;checkForm()};
 $('fSave').onclick=async()=>{
